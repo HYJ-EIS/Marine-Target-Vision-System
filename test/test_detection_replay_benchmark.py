@@ -84,6 +84,35 @@ def test_formal_replay_separates_diagnostic_time_and_records_profile(monkeypatch
     assert timing["tracker_includes_debug_io"] is False
 
 
+def test_v4_replay_uses_decoded_frames_and_restores_v3(monkeypatch, tmp_path):
+    args = parse_args(["--dataset-root", "unused", "--trackers", "msdc_elt", "--variants", "msdc_v4"])
+    cache = write_detection_cache(tmp_path / "cache.jsonl", [
+        {"frame_id": index, "boxes": []} for index in (1, 2)
+    ])
+    settings = dict(
+        input_video="unused.mp4", detection_cache=cache, output_root=tmp_path / "trackers",
+        tracker_type=args.trackers[0], variant=args.variants[0], seq_name="seq", file_type="visible",
+        frame_rate=25, max_frames=2,
+    )
+    with pytest.raises(ValueError, match="decode"):
+        drb.replay_tracker_from_cache(**settings, frame_source="cache_only")
+    frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    monkeypatch.setattr(drb.cv2, "VideoCapture", lambda *_: SimpleNamespace(
+        isOpened=lambda: True, read=lambda: (True, frame), release=lambda: None,
+    ))
+    original = Config.MSDC_PREID_LOST_ONLY
+    result = drb.replay_tracker_from_cache(**settings, frame_source=args.frame_source)
+    timing = json.loads(result.with_suffix(".timing.json").read_text())
+    assert timing["pixel_frames_decoded"] == 2
+    effective = json.loads((tmp_path / "effective_config/msdc_v4_replay.json").read_text())
+    assert effective["MSDC_PREID_LOST_ONLY"] is True
+    assert effective["MSDC_CONFIRM_MIN_REAL_DET_HITS"] == 3
+    assert effective["MSDC_OUTPUT_NMS_ENABLE"] is False
+    assert Config.MSDC_PREID_LOST_ONLY == original
+    with msdc_variant_context("msdc_v3"):
+        assert Config.MSDC_PREID_LOST_ONLY is False
+
+
 def test_load_detection_cache_can_clip_to_frame_count(tmp_path):
     cache_path = tmp_path / "detections.jsonl"
     write_detection_cache(

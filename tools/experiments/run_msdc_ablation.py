@@ -20,7 +20,11 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from target_module.image_detect_module.config import FORMAL_V3_ENV  # noqa: E402
+from target_module.image_detect_module.config import (  # noqa: E402
+    FORMAL_V3_ENV,
+    MSDC_V4_CONFIG,
+    msdc_config_to_env,
+)
 from target_module.image_detect_module.constants import (  # noqa: E402
     DATASET_EXPORT_TRACKER_CHOICES,
     FORMAL_MSDC_VARIANT,
@@ -90,6 +94,12 @@ ABLATION_VARIANTS.update({
     name: {**FORMAL_V3_ENV, **overrides}
     for name, overrides in PAPER_VARIANT_OVERRIDES.items()
 })
+
+# Keep the frozen v3 ablation matrix independent of selectable tracker versions.
+TRACKING_VARIANTS = {
+    **ABLATION_VARIANTS,
+    "msdc_v4": msdc_config_to_env(MSDC_V4_CONFIG),
+}
 
 
 def _quote_command(argv: list[str]) -> str:

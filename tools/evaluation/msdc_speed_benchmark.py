@@ -34,7 +34,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
     SPEED_FIELDS,
 )
 from tools.experiments.run_msdc_ablation import (  # noqa: E402
-    ABLATION_VARIANTS,
+    TRACKING_VARIANTS,
     FORMAL_MSDC_VARIANT,
     FORMAL_V3_ENV,
 )
@@ -64,10 +64,10 @@ FORMAL_V3_CONFIG_OVERRIDES["MSDC_DEBUG_EVENTS"] = False
 
 
 def _config_overrides_for_variant(variant: str) -> dict[str, bool | int | float | str]:
-    if variant not in ABLATION_VARIANTS:
+    if variant not in TRACKING_VARIANTS:
         raise ValueError(f"Unknown MS-DC variant: {variant}")
     overrides = dict(FORMAL_V3_CONFIG_OVERRIDES)
-    for key, value in ABLATION_VARIANTS[variant].items():
+    for key, value in TRACKING_VARIANTS[variant].items():
         overrides[key] = _coerce_formal_v3_value(key, value)
     overrides["MSDC_DEBUG_EVENTS"] = False
     return overrides
@@ -428,7 +428,7 @@ def _run_tracker_benchmark(
             "tracker": tracker_type,
             "variant": variant,
             "association_method": str(getattr(Config, "MSDC_ASSOC_METHOD", "N/A")),
-            "method": METHOD_LABELS.get(tracker_type, tracker_type),
+            "method": METHOD_LABELS.get(variant, METHOD_LABELS.get(tracker_type, tracker_type)),
             "resolution": resolution,
             "requested_frames": int(requested_frames),
             "processed_frames": int(summary["processed_frames"]),
@@ -516,7 +516,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--commit-hash", default="", help="Commit hash recorded in speed_results.csv")
     parser.add_argument("--frames", type=int, default=1000, help="Requested frame count")
     parser.add_argument("--trackers", nargs="+", choices=PAPER_TRACKER_CHOICES, default=list(PAPER_TRACKER_CHOICES))
-    parser.add_argument("--msdc-variant", choices=list(ABLATION_VARIANTS), default=FORMAL_MSDC_VARIANT)
+    parser.add_argument("--msdc-variant", choices=list(TRACKING_VARIANTS), default=FORMAL_MSDC_VARIANT)
     parser.add_argument(
         "--msdc-env-json",
         default="",

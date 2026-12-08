@@ -9,6 +9,7 @@
   - bytetrack: 两阶段 IoU 匹配
   - official_ocsort / official_botsort: vendored 官方源码适配层
   - msdc_elt: MS-DC-ELT 生命周期跟踪器
+  - msdc_v4: 三次确认，输出前按运动一致性接回 LOST 轨迹
 
 用法：
   # RTSP 模式（默认）
@@ -48,6 +49,7 @@ from target_module.image_detect_module.utils.msdc_detection import (
 )
 from target_module.image_detect_module.utils.tracking_update import (
     is_msdc_tracker,
+    lifecycle_config,
     update_tracking_for_frame,
 )
 from target_module.image_detect_module.utils.tracker import MultiObjectTracker
@@ -78,9 +80,9 @@ def _safe_run_name(input_path: str) -> str:
     return safe_name[:80] or "run"
 
 
-def _resolve_msdc_paths(input_path: str, output_arg: str) -> tuple[str, str, str]:
+def _resolve_msdc_paths(input_path: str, output_arg: str, tracker_type="msdc_elt") -> tuple[str, str, str]:
     run_id = f"{_safe_run_name(input_path)}_{time.strftime('%Y%m%d_%H%M%S')}"
-    run_dir = os.path.join(Config.BASE_DIR, "outputs", "msdc_elt", run_id)
+    run_dir = os.path.join(Config.BASE_DIR, "outputs", tracker_type, run_id)
     output_path = output_arg or os.path.join(run_dir, "annotated.mp4")
     debug_dir = run_dir
     return run_dir, output_path, debug_dir
@@ -178,7 +180,7 @@ def main():
     # ── 初始化输出 ────────────────────────────────────────────────────
     msdc_debug_dir = None
     if use_msdc_elt:
-        msdc_run_dir, output_path, msdc_debug_dir = _resolve_msdc_paths(args.input, args.output)
+        msdc_run_dir, output_path, msdc_debug_dir = _resolve_msdc_paths(args.input, args.output, selected_tracker_type)
         os.makedirs(msdc_run_dir, exist_ok=True)
         print(f"[INFO] MS-DC-ELT 输出目录: {os.path.abspath(msdc_run_dir)}")
         print(f"[INFO] MS-DC-ELT debug目录: {os.path.abspath(msdc_debug_dir)}")
@@ -191,12 +193,12 @@ def main():
         from target_module.image_detect_module.utils.lifecycle_tracker import MSDCLifecycleTracker
         tracker = None
         lifecycle_tracker = MSDCLifecycleTracker(
-            config=Config,
+            config=lifecycle_config(selected_tracker_type),
             file_type=file_type,
             debug_dir=msdc_debug_dir,
             processor=getattr(detector, "processor", None),
         )
-        print("[INFO] 使用 MS-DC-ELT-lite tracker")
+        print(f"[INFO] 使用 {selected_tracker_type}")
     else:
         tracker_type = args.tracker if args.tracker else None
         tracker = MultiObjectTracker(frame_rate=fps, tracker_type=tracker_type)

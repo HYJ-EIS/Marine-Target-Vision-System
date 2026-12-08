@@ -34,6 +34,7 @@ from target_module.image_detect_module.utils.msdc_detection import (
 )
 from target_module.image_detect_module.utils.tracking_update import (
     is_msdc_tracker,
+    lifecycle_config,
     update_tracking_for_frame,
 )
 from target_module.image_detect_module.utils.tracker import MultiObjectTracker
@@ -87,7 +88,7 @@ def export_video_to_mot_results(
         tracker = None
         diagnostics_dir = output_root / tracker_output_name / "diagnostics" / seq_name
         lifecycle_tracker = MSDCLifecycleTracker(
-            config=Config,
+            config=lifecycle_config(tracker_type),
             file_type=file_type,
             debug_dir=diagnostics_dir,
             processor=getattr(detector, "processor", None),

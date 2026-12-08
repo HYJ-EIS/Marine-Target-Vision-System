@@ -8,6 +8,21 @@
 
 KM2 单 UAV 预标注结果位于 `results/cvat_km2_uav/20260917_104500/`，共解码 10,597 帧，输出 8,299 帧标注，2,298 帧未输出框（344 个区间，见 `missing_ranges.csv`）。源视频实际为带重复时间戳的 MPEG 容器，报告帧数 10,601 与 OpenCV/FFmpeg 一致得到的解码帧数不符；该次运行经独立解码核对后打包。导入 CVAT 请使用本次提供的 `KM2_UAV_CVAT_25fps.mp4`，保留原帧顺序并规范时间戳，详见 run 内 `IMPORT_README.md`。该次跟踪计时因帧数检查异常未落盘，渲染计时独立保存；后续入口已调整为先保存计时再检查帧数。不宣称正式评测完成。
 
+## MSDCv4
+
+视频跟踪和 MOT 导出使用 `--tracker msdc_v4`。视频输出默认写入 `outputs/msdc_v4/<运行目录>/`。
+
+```bash
+python video_main.py --input video.mp4 --tracker msdc_v4 --no-display
+python tools/evaluation/export_mot_results.py --input video.mp4 --tracker msdc_v4
+```
+
+配置见 `target_module/image_detect_module/config.py` 的 `MSDC_V4_CONFIG`。V4 在 V3 配置基础上将总命中和真实检测命中下限设为 3，保留证据及高分历史条件。最小输出尺寸为 1 像素，关闭轨迹输出 NMS，匹配的低分框更新位置和速度，真实检测距当前帧最多 3 帧时允许短时失配输出。
+
+新 ID 首次输出前，检查曾经输出过的 LOST 轨迹。新候选出生前至少有一帧失配，旧轨迹距最后观测最多 40 帧。对背景稀疏光流估计的相机运动进行补偿，用旧轨迹最近至多 3 次真实观测预测位置。新候选最近 3 帧须连续命中，且每帧中心误差均不超过旧框的一条对角线。仅在双方唯一匹配时继承旧 ID。运动估计失效或存在竞争时沿用新 ID。原有的退役轨迹恢复仍在常规关联中执行。
+
+数据集评测和检测缓存回放使用 `--trackers msdc_elt --variants msdc_v4`，对照可用 `--variants msdc_v3 msdc_v4`。回放使用 `--frame-source decode` 读取视频计算光流。速度测试使用 `--trackers msdc_elt --msdc-variant msdc_v4`。直接调用跟踪器时可给 `update(..., warp=记录)` 传入逐帧运动缓存，记录包含 `ok` 和原图像素坐标下的 2×3 变换 `H`。实时视频通过缩放解码帧计算光流，复现历史 Sea 逐帧输出时应使用同一份检测和运动缓存。
+
 ## 当前状态
 
 - 检测类别、模型路径、置信度阈值、NMS 阈值、图片输入输出目录、视频默认输入输出和 MS-DC-ELT 参数集中在 `target_module/image_detect_module/config.py`。
@@ -88,7 +103,7 @@ conda run -n ship_detect python video_main.py --no-display
 | --- | --- |
 | `--input` | 本地视频路径；留空时使用 `Config.VIDEO_RTSP_INPUT` |
 | `--tracker` | 跟踪器；留空时使用 `Config.TRACKER_TYPE` |
-| `--output` | 输出视频路径；留空时 baseline 使用 `Config.VIDEO_OUTPUT_PATH`，`msdc_elt` 使用独立 run 目录 |
+| `--output` | 输出视频路径；留空时 baseline 使用 `Config.VIDEO_OUTPUT_PATH`，`msdc_elt` 和 `msdc_v4` 各自使用独立运行目录 |
 | `--no-display` | 无 GUI 环境下不弹窗 |
 
 RTSP 默认输入、RTSP 默认输出和本地默认输出统一修改：
@@ -110,6 +125,7 @@ bytetrack
 official_ocsort
 official_botsort
 msdc_elt
+msdc_v4
 ```
 
 `Config.TRACKER_TYPE` 默认使用 `official_botsort`。

@@ -73,6 +73,8 @@ class MSDCLifecycleTracker:
         file_type: str,
         high_boxes: list[dict] | None = None,
         low_boxes: list[dict] | None = None,
+        *,
+        warp: dict | None = None,
     ) -> list[dict]:
         """
         Update the lifecycle tracker and return project-compatible active boxes.
@@ -99,6 +101,9 @@ class MSDCLifecycleTracker:
         observation_build_s = time.perf_counter() - step_start
 
         step_start = time.perf_counter()
+        recovery = getattr(self.evidence_updater, "identity_recovery", None)
+        if recovery is not None:
+            recovery.camera.update(idx, frame, low_boxes + high_boxes, warp=warp)
         self.tracks, events = self.evidence_updater.update_tracks(self.tracks, observations, idx)
         self.last_events = events
         evidence_update_s = time.perf_counter() - step_start
@@ -114,6 +119,8 @@ class MSDCLifecycleTracker:
 
         step_start = time.perf_counter()
         output_boxes = self._tracks_to_output_boxes(self.tracks, frame_idx=idx)
+        if recovery is not None:
+            recovery.mark_published(self.tracks, output_boxes)
         output_s = time.perf_counter() - step_start
 
         step_start = time.perf_counter()

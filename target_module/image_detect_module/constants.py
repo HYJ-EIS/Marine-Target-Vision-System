@@ -1,13 +1,12 @@
 """Shared constants for tracker selection and MS-DC-ELT reporting."""
 
-TRACKER_CHOICES = (
+BASELINE_TRACKER_CHOICES = (
     "bytetrack",
     "official_ocsort",
     "official_botsort",
-    "msdc_elt",
 )
+TRACKER_CHOICES = (*BASELINE_TRACKER_CHOICES, "msdc_elt", "msdc_v4")
 OPTIONAL_TRACKER_CHOICES = ("", *TRACKER_CHOICES)
-BASELINE_TRACKER_CHOICES = TRACKER_CHOICES[:-1]
 OPTIONAL_BASELINE_TRACKER_CHOICES = ("", *BASELINE_TRACKER_CHOICES)
 PAPER_TRACKER_CHOICES = ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
 DATASET_EXPORT_TRACKER_CHOICES = ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
@@ -82,4 +81,5 @@ METHOD_LABELS = {
     "official_botsort": "FFCA-YOLO + BoT-SORT (official)",
     "msdc_elt": "FFCA-YOLO + MS-DC-ELT",
     FORMAL_MSDC_VARIANT: "FFCA-YOLO + MS-DC-ELT v3",
+    "msdc_v4": "FFCA-YOLO + MSDCv4",
 }

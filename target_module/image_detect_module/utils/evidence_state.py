@@ -160,6 +160,10 @@ class EvidenceStateUpdater:
         self.config = config or Config
         self.next_gid = 1
         self.next_public_id = 1
+        self.identity_recovery = None
+        if getattr(self.config, "MSDC_PREID_LOST_ONLY", False):
+            from .msdc4_recovery import LostIdentityRecovery
+            self.identity_recovery = LostIdentityRecovery(self.config.MSDC_LOST_MAX_AGE)
         self.last_reacquire_debug = self._empty_reacquire_debug()
         self.last_removed_guard_debug = self._empty_removed_guard_debug()
         self.last_spawn_suppression_debug = self._empty_spawn_suppression_debug()
@@ -196,6 +200,7 @@ class EvidenceStateUpdater:
         self._paper_begin(tracks)
         self._ensure_next_gid(tracks)
         self._ensure_next_public_id(tracks)
+        first_unused = self.next_public_id
 
         self.last_reacquire_debug = self._empty_reacquire_debug(frame_idx)
         self.last_removed_guard_debug = self._empty_removed_guard_debug()
@@ -286,8 +291,33 @@ class EvidenceStateUpdater:
         self._paper_finish_removed(tracks)
         tracks = self._prune_stale_removed_tracks(tracks, frame_idx)
         tracks = self._enforce_track_caps(tracks, frame_idx)
+        if self.identity_recovery is not None:
+            tracks = self._recover_public_ids(tracks, events, frame_idx, first_unused)
         self._paper_finish(tracks, frame_idx)
         return tracks, events
+
+    def _recover_public_ids(self, tracks, events, frame_idx, first_unused):
+        # Keep the new track's evidence and the allocator high-water mark.
+        consumed = set()
+        for source, candidate in self.identity_recovery.matches(tracks, frame_idx, first_unused):
+            reserved = candidate.public_id
+            candidate.public_id = source.public_id
+            consumed.add(source.gid)
+            for event in events:
+                if event.gid == candidate.gid and event.extra.get("public_id") == reserved:
+                    event.extra["public_id"] = candidate.public_id
+                    event.extra["inherited_from_gid"] = source.gid
+            if self.paper_trace_enabled:
+                self._paper_discard(source, "identity_transferred")
+                for event in self.last_paper_trace["events"]:
+                    if event["gid"] == candidate.gid and event["public_id"] == reserved:
+                        event.update(public_id=candidate.public_id, new_public_id=candidate.public_id,
+                                     old_public_id=source.public_id, old_gid=source.gid,
+                                     id_origin="reused", branch="lost_before_output")
+        if not consumed:
+            return tracks
+        self._removed_guard_cache_key = self._removed_guard_cache = None
+        return [t for t in tracks if t.gid not in consumed]
 
     @staticmethod
     def _paper_track_values(track: EvidenceTrack) -> dict:
@@ -1552,6 +1582,8 @@ class EvidenceStateUpdater:
         if _as_state(track.state) != TrackState.ACTIVE:
             return True
         sources = set(group.source_scores)
+        if sources == {"low_det"} and self._cfg("MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX", False):
+            return True
         return bool(sources & {"high_det", "reacquire"})
 
     def _apply_negative_evidence(self, track: EvidenceTrack) -> None:

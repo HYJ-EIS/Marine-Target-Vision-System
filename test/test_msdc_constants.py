@@ -30,9 +30,10 @@ def test_tracker_choice_constants_preserve_cli_contracts():
         "official_ocsort",
         "official_botsort",
         "msdc_elt",
+        "msdc_v4",
     )
     assert OPTIONAL_TRACKER_CHOICES == ("", *TRACKER_CHOICES)
-    assert BASELINE_TRACKER_CHOICES == TRACKER_CHOICES[:-1]
+    assert BASELINE_TRACKER_CHOICES == TRACKER_CHOICES[:3]
     assert OPTIONAL_BASELINE_TRACKER_CHOICES == ("", *BASELINE_TRACKER_CHOICES)
     assert PAPER_TRACKER_CHOICES == ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
     assert DATASET_EXPORT_TRACKER_CHOICES == ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")

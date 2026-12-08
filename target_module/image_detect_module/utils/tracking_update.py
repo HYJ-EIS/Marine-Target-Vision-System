@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+from target_module.image_detect_module.config import Config, MSDC_V4_CONFIG
 from target_module.image_detect_module.utils.msdc_detection import run_msdc_low_threshold_detection
 
 
 def is_msdc_tracker(tracker_type: str | None) -> bool:
-    return tracker_type == "msdc_elt"
+    return tracker_type in ("msdc_elt", "msdc_v4")
+
+
+def lifecycle_config(tracker_type):
+    if tracker_type == "msdc_v4":
+        return SimpleNamespace(**MSDC_V4_CONFIG, CLASSES=Config.CLASSES)
+    return Config
 
 
 def update_tracking_for_frame(

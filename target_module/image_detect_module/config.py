@@ -51,7 +51,7 @@ class Config:
     # 红外 ONNX 模型文件路径
     ONNX_INFRARED_MODEL_PATH = os.path.join(BASE_DIR, "target_module", "models", "A_S_F_ir_FFCA.onnx")
 
-    # 视频跟踪默认算法，可选 bytetrack / official_ocsort / official_botsort / msdc_elt
+    # 视频跟踪默认算法，可选 bytetrack / official_ocsort / official_botsort / msdc_elt / msdc_v4
     TRACKER_TYPE = "official_botsort"
     # 新轨迹激活所需的最低检测置信度
     TRACKER_ACTIVATION_THRESH = 0.3
@@ -150,6 +150,8 @@ class Config:
     MSDC_OUTPUT_NMS_CONTAINMENT_RATIO = _env_float("MSDC_OUTPUT_NMS_CONTAINMENT_RATIO", 0.50)
     MSDC_OUTPUT_MAX_REAL_DET_AGE = _env_int("MSDC_OUTPUT_MAX_REAL_DET_AGE", 3)
     MSDC_OUTPUT_MIN_BOX_SIZE = _env_int("MSDC_OUTPUT_MIN_BOX_SIZE", 5)
+    MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX = False
+    MSDC_PREID_LOST_ONLY = False
 
     # 低阈值候选进入 lifecycle 关联前的预算；当前正式 v3 默认启用 Top-K。
     MSDC_LOW_OBS_TOPK = _env_int("MSDC_LOW_OBS_TOPK", 32)
@@ -246,6 +248,16 @@ def msdc_config_to_env(profile):
 
 # 启动时保存独立快照，避免前一个实验临时修改 Config 后污染下一个变体。
 MSDC_V3_CONFIG = build_msdc_v3_config()
+MSDC_V4_CONFIG = dict(
+    MSDC_V3_CONFIG,
+    MSDC_CONFIRM_MIN_HITS=3,
+    MSDC_CONFIRM_MIN_REAL_DET_HITS=3,
+    MSDC_OUTPUT_MIN_BOX_SIZE=1,
+    MSDC_OUTPUT_NMS_ENABLE=False,
+    MSDC_OUTPUT_MAX_REAL_DET_AGE=3,
+    MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX=True,
+    MSDC_PREID_LOST_ONLY=True,
+)
 FORMAL_V3_ENV = msdc_config_to_env(MSDC_V3_CONFIG)
 
 if os.environ.get("PAPER_EXPERIMENT_SPEC"):

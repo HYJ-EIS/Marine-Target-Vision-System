@@ -33,7 +33,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
     FORMAL_FRAME_LIMIT,
     FORMAL_MSDC_VARIANT,
 )
-from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS  # noqa: E402
+from tools.experiments.run_msdc_ablation import TRACKING_VARIANTS  # noqa: E402
 from tools.evaluation.msdc_diagnostic_metrics import (  # noqa: E402
     summarize_msdc_diagnostics,
     write_msdc_diagnostic_summary,
@@ -791,7 +791,7 @@ def parse_args() -> argparse.Namespace:
         default=list(DATASET_EXPORT_TRACKER_CHOICES),
         choices=DATASET_EXPORT_TRACKER_CHOICES,
     )
-    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(ABLATION_VARIANTS))
+    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(TRACKING_VARIANTS))
     parser.add_argument("--max-frames", type=int, default=0, help="Smoke/debug only; 0 means full video")
     parser.add_argument(
         "--formal-frame-limit",
@@ -873,7 +873,8 @@ def main() -> None:
         for tracker in args.trackers:
             if tracker == "msdc_elt":
                 for variant in args.variants:
-                    planned_trackers.append(("msdc_elt", variant, dict(ABLATION_VARIANTS[variant])))
+                    export_tracker = "msdc_v4" if variant == "msdc_v4" else "msdc_elt"
+                    planned_trackers.append((export_tracker, variant, dict(TRACKING_VARIANTS[variant])))
             else:
                 planned_trackers.append((tracker, tracker, {}))
 
