@@ -40,8 +40,17 @@ def write_csv(path, rows):
 def summarize(root: Path, seq: str, expected_frames: int):
     metadata = read_json(root / "run_metadata.json")
     config = metadata["config"]
+    with (root / "eval/motchallenge_summary.csv").open(encoding="utf-8-sig") as fh:
+        metrics = {row["tracker"]: row for row in csv.DictReader(fh)}
+    msdc_name = metadata.get("tracker_names", {}).get("msdc_elt")
+    if not msdc_name:
+        candidates = [name for name in metrics if name.startswith("msdc_")]
+        if len(candidates) != 1:
+            raise ValueError("Specify the MSDC tracker in run_metadata.json when comparing multiple variants.")
+        msdc_name = candidates[0]
+    variant = msdc_name.removesuffix("_replay")
     report_trackers = metadata.get("report_trackers", {
-        "official_botsort_replay": "BoT-SORT", "msdc_v3_replay": "MSDC-ELT（msdc_v3）",
+        "official_botsort_replay": "BoT-SORT", msdc_name: f"MSDC-ELT（{variant}）",
     })
     names, labels = tuple(report_trackers), tuple(report_trackers.values())
     baseline_all = metadata.get("baseline_input") == "all"
@@ -50,8 +59,6 @@ def summarize(root: Path, seq: str, expected_frames: int):
         if baseline_all else
         "- 所有方法共享上次的逐帧检测缓存。BoT-SORT、ByteTrack、OC-SORT 按项目接口接收高阈值框；MSDC-ELT 接收高、低阈值框。未按 GT 调参。这是当前项目接入配置的比较。"
     )
-    with (root / "eval/motchallenge_summary.csv").open(encoding="utf-8-sig") as fh:
-        metrics = {row["tracker"]: row for row in csv.DictReader(fh)}
     cache = root / "detections" / f"{seq}_high_low_detections.jsonl"
     with cache.open(encoding="utf-8") as fh:
         frame_ids = [json.loads(line)["frame_id"] for line in fh if line.strip()]
@@ -114,7 +121,7 @@ def summarize(root: Path, seq: str, expected_frames: int):
         artifact_rows.append({"tracker": name, "mot_txt": str(mot.relative_to(root)),
                               "trackeval_summary": f"eval/{name}/pedestrian_summary.txt",
                               "diagnostics": f"diagnostics/{seq}/",
-                              "diagnostic_jsonl": f"trackers/{name}/diagnostics/{seq}/" if name == "msdc_v3_replay" else "N/A (per-GT CSV available)",
+                              "diagnostic_jsonl": f"trackers/{name}/diagnostics/{seq}/" if name == msdc_name else "N/A (per-GT CSV available)",
                               "visualization_mp4": str(video.relative_to(root)),
                               "tracking_timing": str(mot.with_suffix('.timing.json').relative_to(root)),
                               "render_timing": str(video.with_suffix('.timing.json').relative_to(root))})
@@ -137,8 +144,8 @@ def summarize(root: Path, seq: str, expected_frames: int):
              f"- 可见光 FFCA-YOLO ONNX 模型，输入 1280×1280；低阈值 {config['MSDC_LOW_CONF_VISIBLE']}，高阈值 {config['VISIBLE_CONF_THRESH']}，NMS IoU {config['IOU_THRESHOLD']}。",
              input_note,
              "- ByteTrack 使用 supervision 实现；OC-SORT 使用 vendored 官方源码，具体阈值取 run_metadata 的 Config 快照。",
-             "- BoT-SORT 使用 vendored 官方实现，sparseOptFlow GMC，ReID 关闭；MSDC 使用正式 msdc_v3 配置，详见 effective_config。",
-             "- TrackEval HOTA/CLEAR/Identity，不区分类别；保留模型所有输出类别的预测框。`pedestrian` 是 MOT 适配器的输出名称，实际 GT 为 UAV。",
+             f"- BoT-SORT 使用 vendored 官方实现。MSDC 的运行配置见 `effective_config/{msdc_name}.json`。",
+             "- 使用 TrackEval HOTA、CLEAR 和 Identity 指标。`pedestrian` 是 MOT 适配器的输出名称，实际 GT 为 UAV。",
              "- 百分比指标为 0–100，MOTP 为平均匹配 IoU，越高越好。CLEAR/Identity 匹配阈值为 IoU=0.5，HOTA 对多个 IoU 阈值求平均。", "",
              "## 17 项指标", "", "| 指标 | " + " | ".join(labels) + " |", "|---|" + "---:|" * len(names)]
     for row in comparison:
@@ -146,7 +153,7 @@ def summarize(root: Path, seq: str, expected_frames: int):
         fmt = ".0f" if field in COUNTS else ".4f"
         suffix = "↓" if field in LOWER_BETTER else "↑"
         lines.append(f"| {field} {suffix} | " + " | ".join(format(row[label], fmt) for label in labels) + " |")
-    a, b = metrics["official_botsort_replay"], metrics["msdc_v3_replay"]
+    a, b = metrics["official_botsort_replay"], metrics[msdc_name]
     lines += ["", "## 结果解读", "",
               f"MSDC-ELT 相对 BoT-SORT 的 HOTA 变化为 {float(b['HOTA']) - float(a['HOTA']):+.2f} 个百分点，IDF1 变化为 {float(b['IDF1']) - float(a['IDF1']):+.2f} 个百分点，MOTA 变化为 {float(b['MOTA']) - float(a['MOTA']):+.2f} 个百分点。",
               f"IDSW 从 {a['IDSW']} 变为 {b['IDSW']}，FP 从 {a['FP']} 变为 {b['FP']}；同时 FN 从 {a['FN']} 变为 {b['FN']}。BoT-SORT 的目标召回率为 {100 * int(a['TP']) / gt_count:.2f}%，MSDC-ELT 为 {100 * int(b['TP']) / gt_count:.2f}%。应结合身份一致性和漏检数量评价，不能只看 MOTA。"]
@@ -183,7 +190,7 @@ def summarize(root: Path, seq: str, expected_frames: int):
               "- [路径清单](summary/artifacts.csv)、[运行元数据](run_metadata.json)"]
     for label, row in zip(labels, artifact_rows):
         lines.append(f"- {label}：[MOT txt]({row['mot_txt']})、[TrackEval summary]({row['trackeval_summary']})、[可视化 MP4]({row['visualization_mp4']})；诊断在 `{row['diagnostics']}`。")
-    lines.append(f"- MSDC lifecycle/stage JSONL：`trackers/msdc_v3_replay/diagnostics/{seq}/`；BoT-SORT 提供上述 per-GT CSV。")
+    lines.append(f"- MSDC 逐帧诊断见 `trackers/{msdc_name}/diagnostics/{seq}/`。")
     (root / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (root / "validation.json").write_text(json.dumps({
         "status": "complete", "frames": expected_frames, "gt_boxes": gt_count,

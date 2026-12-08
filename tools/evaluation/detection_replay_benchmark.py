@@ -350,6 +350,13 @@ def write_effective_msdc_config(
     config_snapshot: dict[str, object],
 ) -> Path:
     output_path = Path(output_root) / "effective_config" / f"{tracker_name}.json"
+    if output_path.exists():
+        if json.loads(output_path.read_text(encoding="utf-8")) != config_snapshot:
+            raise ValueError(f"Different effective configuration for {tracker_name}. Use a new run directory.")
+        return output_path
+    data_dir = Path(output_root) / "trackers" / tracker_name / "data"
+    if any(data_dir.glob("*.txt")):
+        raise ValueError(f"Missing effective configuration for existing {tracker_name} results. Use a new run directory.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
         json.dumps(config_snapshot, ensure_ascii=False, indent=2, sort_keys=True) + "\n",

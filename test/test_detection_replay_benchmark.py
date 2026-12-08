@@ -461,6 +461,7 @@ def test_run_exports_effective_config_when_msdc_replay_mot_is_skipped(monkeypatc
         run_root / "detections" / "seq_a_high_low_detections.jsonl",
         [{"frame_id": 1}, {"frame_id": 2}, {"frame_id": 3}],
     )
+    drb.write_effective_msdc_variant_config(run_root, "no_output_nms_replay", "no_output_nms")
     tracker_file = run_root / "trackers" / "no_output_nms_replay" / "data" / "seq_a.txt"
     tracker_file.parent.mkdir(parents=True)
     tracker_file.write_text("3,1,10,10,20,20,0.9,-1,-1,-1\n", encoding="utf-8")
@@ -529,6 +530,23 @@ def test_run_exports_effective_config_when_msdc_replay_mot_is_skipped(monkeypatc
         (run_root / "effective_config" / "no_output_nms_replay.json").read_text(encoding="utf-8")
     )
     assert effective_config["MSDC_OUTPUT_NMS_ENABLE"] is False
+
+
+def test_replay_preserves_old_results_when_variant_name_is_shared(tmp_path):
+    name = "paper_no_a_replay"
+    old_mot = tmp_path / "trackers" / name / "data/sample.txt"
+    old_mot.parent.mkdir(parents=True)
+    old_mot.write_text("historical MOT")
+    with pytest.raises(ValueError, match="Missing effective configuration"):
+        drb.write_effective_msdc_variant_config(tmp_path, name, "paper_no_a")
+
+    snapshot = tmp_path / "effective_config" / f"{name}.json"
+    snapshot.parent.mkdir()
+    snapshot.write_text('{"MSDC_PREID_LOST_ONLY": false}')
+    with pytest.raises(ValueError, match="Different effective configuration"):
+        drb.write_effective_msdc_variant_config(tmp_path, name, "paper_no_a")
+    assert snapshot.read_text() == '{"MSDC_PREID_LOST_ONLY": false}'
+    assert old_mot.read_text() == "historical MOT"
 
 
 def test_expected_replay_frames_caps_formal_limit_to_video_length():

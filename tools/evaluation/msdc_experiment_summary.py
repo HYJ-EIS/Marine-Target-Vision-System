@@ -22,6 +22,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
     SPEED_OUTPUT_FIELDS,
     SUMMARY_MAIN_TRACKERS,
 )
+from target_module.image_detect_module.config import msdc_config_to_env  # noqa: E402
 from tools.experiments.run_msdc_ablation import (  # noqa: E402
     ABLATION_VARIANTS as FORMAL_ABLATION_VARIANTS,
 )
@@ -142,9 +143,11 @@ def write_main_results(
     return rows
 
 
-def _ablation_switches(variant: str) -> dict[str, str]:
-    variant_key = _variant_key_from_tracker(variant)
-    env = FORMAL_ABLATION_VARIANTS.get(variant_key, {})
+def _ablation_switches(variant: str, snapshot: Path | None = None) -> dict[str, str]:
+    if snapshot is not None and snapshot.is_file():
+        env = msdc_config_to_env(json.loads(snapshot.read_text(encoding="utf-8")))
+    else:
+        env = FORMAL_ABLATION_VARIANTS.get(_variant_key_from_tracker(variant), {})
     return {field: env.get(field, "N/A") for field in ABLATION_FIELDS}
 
 
@@ -163,7 +166,7 @@ def write_ablation_results(
             "run_name": run_name,
             "variant": variant,
             "variant_key": variant_key,
-            **_ablation_switches(variant),
+            **_ablation_switches(variant, benchmark_root / "effective_config" / f"{variant}.json"),
             **{field: _metric_value(metric, field) for field in METRIC_FIELDS},
             "mot_result_path": _artifact_path(benchmark_root, variant, "data/*.txt"),
             "trackeval_output_root": str(benchmark_root / "eval"),
