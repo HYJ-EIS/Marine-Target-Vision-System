@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from target_module.image_detect_module.config import MSDC_V3_CONFIG
+from target_module.image_detect_module.config import MSDC_V4_CONFIG
 from target_module.image_detect_module.utils.evidence_state import EvidenceStateUpdater, assign_state
 from target_module.image_detect_module.utils.msdc_types import EvidenceTrack, Observation, TrackState
 from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS
 
 
 def config(**overrides):
-    return SimpleNamespace(**{**MSDC_V3_CONFIG, **overrides})
+    return SimpleNamespace(**{**MSDC_V4_CONFIG, **overrides})
 
 
 def observation(frame, score=0.9, source="high_det", x=0):
@@ -44,12 +44,12 @@ def decoded(value, expected):
 EXPECTED_DELTAS = {
     "paper_no_a": {"MSDC_ASSOC_USE_CENTER_GATE": False},
     "paper_count_e": {"MSDC_CANDIDATE_CONFIRM_MODE": "count"},
-    "paper_no_r": {"MSDC_USE_REACQUIRE": False, "MSDC_REMOVED_RECOVERY_ENABLE": False},
-    "paper_count_e_no_r": {"MSDC_CANDIDATE_CONFIRM_MODE": "count", "MSDC_USE_REACQUIRE": False, "MSDC_REMOVED_RECOVERY_ENABLE": False},
+    "paper_no_r": {"MSDC_USE_REACQUIRE": False, "MSDC_PREID_LOST_ONLY": False, "MSDC_REMOVED_RECOVERY_ENABLE": False},
+    "paper_count_e_no_r": {"MSDC_CANDIDATE_CONFIRM_MODE": "count", "MSDC_USE_REACQUIRE": False, "MSDC_PREID_LOST_ONLY": False, "MSDC_REMOVED_RECOVERY_ENABLE": False},
     "paper_full_s0": {"MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
-    "paper_no_r_s0": {"MSDC_USE_REACQUIRE": False, "MSDC_REMOVED_RECOVERY_ENABLE": False, "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
+    "paper_no_r_s0": {"MSDC_USE_REACQUIRE": False, "MSDC_PREID_LOST_ONLY": False, "MSDC_REMOVED_RECOVERY_ENABLE": False, "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
     "paper_lost_only_s0": {"MSDC_REMOVED_RECOVERY_ENABLE": False, "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
-    "paper_removed_only_s0": {"MSDC_USE_REACQUIRE": False, "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
+    "paper_removed_only_s0": {"MSDC_USE_REACQUIRE": False, "MSDC_PREID_LOST_ONLY": False, "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": False},
     "paper_assoc_d40": {"MSDC_ASSOC_CENTER_DIST": 40.0},
     "paper_assoc_d60": {"MSDC_ASSOC_CENTER_DIST": 60.0},
     "paper_assoc_d100": {"MSDC_ASSOC_CENTER_DIST": 100.0},
@@ -64,9 +64,9 @@ EXPECTED_DELTAS = {
 @pytest.mark.parametrize("name,delta", EXPECTED_DELTAS.items())
 def test_paper_registry_changes_only_the_prescribed_fields(name, delta):
     entry = ABLATION_VARIANTS[name]
-    assert set(entry) == set(MSDC_V3_CONFIG)
-    resolved = {key: decoded(entry[key], value) for key, value in MSDC_V3_CONFIG.items()}
-    assert resolved == {**MSDC_V3_CONFIG, **delta}
+    assert set(entry) == set(MSDC_V4_CONFIG)
+    resolved = {key: decoded(entry[key], value) for key, value in MSDC_V4_CONFIG.items()}
+    assert resolved == {**MSDC_V4_CONFIG, **delta}
     assert resolved["MSDC_EVIDENCE_MODE"] == "score"
 
 
@@ -107,8 +107,8 @@ def test_count_four_low_detections_preserves_true_score_updates():
 
 
 @pytest.mark.parametrize("mode", ["evidence", "count"])
-@pytest.mark.parametrize("hits,real_hits,matched", [(3, 4, True), (4, 3, True), (4, 4, False)])
-def test_confirmation_requires_both_four_hits_and_current_detection(mode, hits, real_hits, matched):
+@pytest.mark.parametrize("hits,real_hits,matched", [(2, 3, True), (3, 2, True), (3, 3, False)])
+def test_confirmation_requires_both_three_hits_and_current_detection(mode, hits, real_hits, matched):
     updater = EvidenceStateUpdater(config(MSDC_CANDIDATE_CONFIRM_MODE=mode))
     candidate = track(hits=hits, real_det_hits=real_hits)
     updater._transition_track(candidate, 3, matched, 1.0)
@@ -144,7 +144,7 @@ def test_count_keeps_age_limit_and_confirmation_before_age_pruning():
     ready = track(age=6, evidence_score=0.0, source_history=["low_det"])
     updater._transition_track(ready, 3, True, 0.4)
     assert ready.state == TrackState.ACTIVE
-    not_ready = track(gid=2, age=6, hits=3, real_det_hits=3)
+    not_ready = track(gid=2, age=6, hits=2, real_det_hits=2)
     updater._transition_track(not_ready, 3, True, 0.4)
     assert not_ready.state == TrackState.REMOVED
 

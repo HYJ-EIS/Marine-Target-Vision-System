@@ -33,7 +33,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
     FORMAL_FRAME_LIMIT,
     FORMAL_MSDC_VARIANT,
 )
-from tools.experiments.run_msdc_ablation import TRACKING_VARIANTS  # noqa: E402
+from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS  # noqa: E402
 from tools.evaluation.msdc_diagnostic_metrics import (  # noqa: E402
     summarize_msdc_diagnostics,
     write_msdc_diagnostic_summary,
@@ -791,13 +791,13 @@ def parse_args() -> argparse.Namespace:
         default=list(DATASET_EXPORT_TRACKER_CHOICES),
         choices=DATASET_EXPORT_TRACKER_CHOICES,
     )
-    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(TRACKING_VARIANTS))
+    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(ABLATION_VARIANTS))
     parser.add_argument("--max-frames", type=int, default=0, help="Smoke/debug only; 0 means full video")
     parser.add_argument(
         "--formal-frame-limit",
         type=int,
         default=0,
-        help="Formal evaluation frame limit; 0 disables clipping. Use 5400 for the paper v3 runs.",
+        help="Formal evaluation frame limit; 0 disables clipping. Use 5400 for the paper v4 runs.",
     )
     parser.add_argument("--duration-seconds", type=float, default=0.0, help="Run the first N seconds; 0 disables")
     parser.add_argument("--progress-interval", type=int, default=0)
@@ -873,8 +873,7 @@ def main() -> None:
         for tracker in args.trackers:
             if tracker == "msdc_elt":
                 for variant in args.variants:
-                    export_tracker = "msdc_v4" if variant == "msdc_v4" else "msdc_elt"
-                    planned_trackers.append((export_tracker, variant, dict(TRACKING_VARIANTS[variant])))
+                    planned_trackers.append((tracker, variant, dict(ABLATION_VARIANTS[variant])))
             else:
                 planned_trackers.append((tracker, tracker, {}))
 

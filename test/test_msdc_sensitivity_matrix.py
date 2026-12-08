@@ -10,7 +10,7 @@ if str(_ROOT) not in sys.path:
 
 from target_module.image_detect_module.constants import FORMAL_MSDC_VARIANT
 from tools.evaluation import msdc_sensitivity_matrix as matrix
-from tools.experiments.run_msdc_ablation import FORMAL_V3_ENV
+from tools.experiments.run_msdc_ablation import FORMAL_V4_ENV
 
 
 EXPECTED_POINTS = {
@@ -44,7 +44,7 @@ def test_build_sensitivity_variants_starts_with_baseline_then_exact_points():
         assert [row["value"] for row in by_parameter[parameter]] == expected_values
         for row in by_parameter[parameter]:
             env = json.loads(row["env_json"])
-            assert env == {**FORMAL_V3_ENV, parameter: row["value"]}
+            assert env == {**FORMAL_V4_ENV, parameter: row["value"]}
             assert list(json.loads(row["env_json"]).keys()) == sorted(env)
 
 

@@ -1,5 +1,7 @@
 import os
 
+from .constants import FORMAL_MSDC_VARIANT
+
 
 def _env_bool(name: str, default: bool) -> bool:
     value = os.environ.get(name)
@@ -52,6 +54,8 @@ class Config:
     ONNX_INFRARED_MODEL_PATH = os.path.join(BASE_DIR, "target_module", "models", "A_S_F_ir_FFCA.onnx")
 
     # 视频跟踪默认算法，可选 bytetrack / official_ocsort / official_botsort / msdc_elt / msdc_v4
+    VIDEO_TRACKER_TYPE = FORMAL_MSDC_VARIANT
+    # 离散图片使用 baseline 适配器。
     TRACKER_TYPE = "official_botsort"
     # 新轨迹激活所需的最低检测置信度
     TRACKER_ACTIVATION_THRESH = 0.3
@@ -71,8 +75,8 @@ class Config:
     MSDC_USE_REACQUIRE = _env_bool("MSDC_USE_REACQUIRE", True)
     # 是否把 candidate 轨迹也输出给调用方；默认只输出 active，避免影响可视化语义
     MSDC_OUTPUT_CANDIDATES = False
-    # 是否写 lifecycle debug JSONL；默认关闭以避免正式运行时 JSON 序列化拖慢 tracker
-    MSDC_DEBUG_EVENTS = _env_bool("MSDC_DEBUG_EVENTS", False)
+    # 是否写 lifecycle debug JSONL；速度测试单独关闭诊断写盘
+    MSDC_DEBUG_EVENTS = _env_bool("MSDC_DEBUG_EVENTS", True)
     # lifecycle debug 中每帧保留的非 removed 轨迹快照上限，避免长视频 JSONL 急剧膨胀
     MSDC_DEBUG_TRACK_SNAPSHOT_LIMIT = _env_int("MSDC_DEBUG_TRACK_SNAPSHOT_LIMIT", 128)
     # removed guard / reacquire debug 列表快照上限
@@ -94,11 +98,11 @@ class Config:
     # Paper ablations replace only candidate confirmation; other states retain CONFIRM_SCORE.
     MSDC_CANDIDATE_CONFIRM_MODE = os.getenv("MSDC_CANDIDATE_CONFIRM_MODE", "evidence").strip().lower()
     MSDC_CANDIDATE_CONFIRM_SCORE = _env_float("MSDC_CANDIDATE_CONFIRM_SCORE", 2.5)
-    MSDC_CONFIRM_MIN_HITS = _env_int("MSDC_CONFIRM_MIN_HITS", 4)
+    MSDC_CONFIRM_MIN_HITS = _env_int("MSDC_CONFIRM_MIN_HITS", 3)
     # 候选确认必须有检测证据，避免无检测证据噪声直接激活
     MSDC_CONFIRM_REQUIRE_DET = _env_bool("MSDC_CONFIRM_REQUIRE_DET", True)
     MSDC_CONFIRM_MIN_DET_HITS = _env_int("MSDC_CONFIRM_MIN_DET_HITS", 4)
-    MSDC_CONFIRM_MIN_REAL_DET_HITS = _env_int("MSDC_CONFIRM_MIN_REAL_DET_HITS", 4)
+    MSDC_CONFIRM_MIN_REAL_DET_HITS = _env_int("MSDC_CONFIRM_MIN_REAL_DET_HITS", 3)
     MSDC_CONFIRM_REQUIRE_HIGH_DET = _env_bool("MSDC_CONFIRM_REQUIRE_HIGH_DET", True)
     # 低阈值检测只有达到该置信度才允许生成新 candidate
     MSDC_LOW_SPAWN_MIN_CONF = _env_float("MSDC_LOW_SPAWN_MIN_CONF", 0.30)
@@ -126,34 +130,34 @@ class Config:
     MSDC_REMOVED_RECOVERY_MIN_IOU = _env_float("MSDC_REMOVED_RECOVERY_MIN_IOU", 0.20)
     MSDC_REMOVED_RECOVERY_MAX_CENTER_DIST = _env_float("MSDC_REMOVED_RECOVERY_MAX_CENTER_DIST", 80.0)
     MSDC_REMOVED_RECOVERY_MIN_SCORE = _env_float("MSDC_REMOVED_RECOVERY_MIN_SCORE", 0.35)
-    # evidence state 几何关联与 observation 合并参数；v3 保留 greedy，实验变体可切换 gated_hungarian
+    # evidence state 几何关联与 observation 合并参数；v4 保留 greedy，实验变体可切换 gated_hungarian
     MSDC_ASSOC_METHOD = os.getenv("MSDC_ASSOC_METHOD", "greedy").strip().lower()
     MSDC_ASSOC_IOU_THRESH = 0.2
     MSDC_ASSOC_CENTER_DIST = 80.0
     MSDC_ASSOC_USE_CENTER_GATE = _env_bool("MSDC_ASSOC_USE_CENTER_GATE", True)
     MSDC_LOST_SPAWN_SUPPRESS_ENABLE = _env_bool("MSDC_LOST_SPAWN_SUPPRESS_ENABLE", True)
     MSDC_OBS_MERGE_IOU_THRESH = 0.5
-    MSDC_MAX_ACTIVE_TRACKS = _env_int("MSDC_MAX_ACTIVE_TRACKS", 64)
-    MSDC_MAX_LOST_TRACKS = _env_int("MSDC_MAX_LOST_TRACKS", 32)
-    MSDC_MAX_CANDIDATES = _env_int("MSDC_MAX_CANDIDATES", 32)
-    MSDC_MAX_TOTAL_TRACKS = _env_int("MSDC_MAX_TOTAL_TRACKS", 128)
+    MSDC_MAX_ACTIVE_TRACKS = _env_int("MSDC_MAX_ACTIVE_TRACKS", 128)
+    MSDC_MAX_LOST_TRACKS = _env_int("MSDC_MAX_LOST_TRACKS", 64)
+    MSDC_MAX_CANDIDATES = _env_int("MSDC_MAX_CANDIDATES", 64)
+    MSDC_MAX_TOTAL_TRACKS = _env_int("MSDC_MAX_TOTAL_TRACKS", 256)
     MSDC_SOURCE_HISTORY_SIZE = 16
     # 新 observation 若仍落在 active track 近邻内，不再生成额外 candidate
     MSDC_SPAWN_SUPPRESS_ENABLE = _env_bool("MSDC_SPAWN_SUPPRESS_ENABLE", True)
     MSDC_SPAWN_SUPPRESS_IOU = _env_float("MSDC_SPAWN_SUPPRESS_IOU", 0.1)
     MSDC_SPAWN_SUPPRESS_CENTER_DIST = _env_float("MSDC_SPAWN_SUPPRESS_CENTER_DIST", 80.0)
     # 输出给可视化/MOT 前对 active boxes 做轻量去重，防止同一目标多框重叠输出
-    MSDC_OUTPUT_NMS_ENABLE = _env_bool("MSDC_OUTPUT_NMS_ENABLE", True)
+    MSDC_OUTPUT_NMS_ENABLE = _env_bool("MSDC_OUTPUT_NMS_ENABLE", False)
     MSDC_OUTPUT_NMS_IOU = _env_float("MSDC_OUTPUT_NMS_IOU", 0.3)
     MSDC_OUTPUT_NMS_CENTER_DIST = _env_float("MSDC_OUTPUT_NMS_CENTER_DIST", 60.0)
     MSDC_OUTPUT_NMS_FRAGMENT_AREA_RATIO = _env_float("MSDC_OUTPUT_NMS_FRAGMENT_AREA_RATIO", 0.35)
     MSDC_OUTPUT_NMS_CONTAINMENT_RATIO = _env_float("MSDC_OUTPUT_NMS_CONTAINMENT_RATIO", 0.50)
     MSDC_OUTPUT_MAX_REAL_DET_AGE = _env_int("MSDC_OUTPUT_MAX_REAL_DET_AGE", 3)
-    MSDC_OUTPUT_MIN_BOX_SIZE = _env_int("MSDC_OUTPUT_MIN_BOX_SIZE", 5)
-    MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX = False
-    MSDC_PREID_LOST_ONLY = False
+    MSDC_OUTPUT_MIN_BOX_SIZE = _env_int("MSDC_OUTPUT_MIN_BOX_SIZE", 1)
+    MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX = True
+    MSDC_PREID_LOST_ONLY = True
 
-    # 低阈值候选进入 lifecycle 关联前的预算；当前正式 v3 默认启用 Top-K。
+    # 低阈值候选进入 lifecycle 关联前的预算；当前正式 v4 默认启用 Top-K。
     MSDC_LOW_OBS_TOPK = _env_int("MSDC_LOW_OBS_TOPK", 32)
     MSDC_LOW_OBS_GLOBAL_TOPK = _env_int("MSDC_LOW_OBS_GLOBAL_TOPK", MSDC_LOW_OBS_TOPK)
     MSDC_LOW_OBS_PER_TRACK_NEAREST = _env_int("MSDC_LOW_OBS_PER_TRACK_NEAREST", 1)
@@ -165,10 +169,10 @@ class Config:
     MSDC_LOW_OBS_MOTION_GATE_CENTER_DIST = _env_float("MSDC_LOW_OBS_MOTION_GATE_CENTER_DIST", MSDC_LOW_OBS_TRACK_PROXIMITY_CENTER_DIST)
     MSDC_LOW_OBS_MOTION_GATE_IOU = _env_float("MSDC_LOW_OBS_MOTION_GATE_IOU", MSDC_LOW_OBS_TRACK_PROXIMITY_IOU)
 
-    # ByteTrack 对齐 msdc_v3 的对应参数；独立于其他 baseline 的 TRACKER_*。
+    # ByteTrack 基线参数；独立于其他 baseline 的 TRACKER_*。
     # 高分/新轨迹阈值共用上面的 VISIBLE_CONF_THRESH / INFRARED_CONF_THRESH。
     BYTETRACK_LOST_BUFFER = MSDC_LOST_MAX_AGE  # 实际帧数，不按 FPS 缩放
-    BYTETRACK_MIN_HITS = MSDC_CONFIRM_MIN_REAL_DET_HITS  # 包含创建帧
+    BYTETRACK_MIN_HITS = 4  # 包含创建帧
     # supervision 使用融合置信度后的代价 1 - IoU * score；非 MSDC 的完整门控。
     BYTETRACK_MATCH_COST_THRESH = 1.0 - MSDC_ASSOC_IOU_THRESH
 
@@ -211,30 +215,15 @@ def _apply_msdc_environment():
 
 _apply_msdc_environment()
 
-# 正式 msdc_v3 的专用配置：这里只列出与基础 Config 不同的参数。
-# 公共参数直接修改上方 Config；仅影响 v3 的参数在此修改或添加。
-# 修改文件后重启进程；消融、replay、速度测试和预标注共用下方生成的配置。
-MSDC_V3_OVERRIDES = {
-    "MSDC_DEBUG_EVENTS": True,
-    "MSDC_MAX_ACTIVE_TRACKS": 128,
-    "MSDC_MAX_LOST_TRACKS": 64,
-    "MSDC_MAX_CANDIDATES": 64,
-    "MSDC_MAX_TOTAL_TRACKS": 256,
-}
 
-
-def build_msdc_v3_config(base_config=Config):
-    """Resolve the full v3 profile from shared settings and explicit overrides."""
+def build_msdc_v4_config(base_config=Config):
+    """Snapshot the effective V4 settings for replay, export and ablation runs."""
     profile = {
         key: getattr(base_config, key)
         for key in dir(base_config)
         if key.startswith("MSDC_")
         and isinstance(getattr(base_config, key), (bool, int, float, str))
     }
-    unknown = MSDC_V3_OVERRIDES.keys() - profile.keys()
-    if unknown:
-        raise ValueError(f"Unknown msdc_v3 config keys: {sorted(unknown)}")
-    profile.update(MSDC_V3_OVERRIDES)
     profile["MSDC_removed_GUARD_FRAMES"] = profile["MSDC_REMOVED_GUARD_FRAMES"]
     return profile
 
@@ -247,22 +236,12 @@ def msdc_config_to_env(profile):
 
 
 # 启动时保存独立快照，避免前一个实验临时修改 Config 后污染下一个变体。
-MSDC_V3_CONFIG = build_msdc_v3_config()
-MSDC_V4_CONFIG = dict(
-    MSDC_V3_CONFIG,
-    MSDC_CONFIRM_MIN_HITS=3,
-    MSDC_CONFIRM_MIN_REAL_DET_HITS=3,
-    MSDC_OUTPUT_MIN_BOX_SIZE=1,
-    MSDC_OUTPUT_NMS_ENABLE=False,
-    MSDC_OUTPUT_MAX_REAL_DET_AGE=3,
-    MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX=True,
-    MSDC_PREID_LOST_ONLY=True,
-)
-FORMAL_V3_ENV = msdc_config_to_env(MSDC_V3_CONFIG)
+MSDC_V4_CONFIG = build_msdc_v4_config()
+FORMAL_V4_ENV = msdc_config_to_env(MSDC_V4_CONFIG)
 
 if os.environ.get("PAPER_EXPERIMENT_SPEC"):
     from target_module.image_detect_module.paper_config import apply_frozen_paper_config
 
     apply_frozen_paper_config(
-        Config, MSDC_V3_CONFIG, FORMAL_V3_ENV, os.environ["PAPER_EXPERIMENT_SPEC"]
+        Config, MSDC_V4_CONFIG, FORMAL_V4_ENV, os.environ["PAPER_EXPERIMENT_SPEC"]
     )

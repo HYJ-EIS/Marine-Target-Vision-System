@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.experiments.run_msdc_ablation import FORMAL_V3_ENV
+from tools.experiments.run_msdc_ablation import FORMAL_V4_ENV
 
 
 def main():
@@ -21,7 +21,7 @@ def main():
     p.add_argument('--output', required=True)
     p.add_argument('--label', required=True)
     args = p.parse_args()
-    os.environ.update(FORMAL_V3_ENV)
+    os.environ.update(FORMAL_V4_ENV)
     # Importing the variants also loads the package's Config through __init__.
     # Refresh it before detector/tracker modules bind their Config references.
     import target_module.image_detect_module.config as config_module

@@ -64,7 +64,7 @@
     - _参考: `evidence_state.py` (Line 226, 1384, 1405)_
         
 - **状态转移 (Transition)：** 这些得分直接作为阈值条件驱动轨迹状态机的跃迁：
-    - V3 默认在当前帧匹配成功、候选证据分超过 `MSDC_CANDIDATE_CONFIRM_SCORE` 且满足命中次数和高分检测要求时，将候选转为 `ACTIVE`。
+    - V4 默认在当前帧匹配成功、候选证据分超过 `MSDC_CANDIDATE_CONFIRM_SCORE` 且满足命中次数和高分检测要求时，将候选转为 `ACTIVE`。
     - 当 `reacquire_score >= MSDC_REACQUIRE_SCORE` 时，允许 `LOST` 轨迹重新激活为 `ACTIVE`。
     - _参考: `evidence_state.py` (Line 500, 1443, 1481)_
         

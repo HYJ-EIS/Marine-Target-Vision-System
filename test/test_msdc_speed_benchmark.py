@@ -39,7 +39,7 @@ def test_summarize_latencies_reports_mean_p50_p95():
     assert round(summary["p95_latency_ms"], 4) == 29.0
 
 
-def test_speed_fields_include_v3_staged_timing_aliases_and_legacy_fields():
+def test_speed_fields_include_v4_staged_timing_aliases_and_legacy_fields():
     for field in [
         "mean_read_decode_ms",
         "mean_low_detection_ms",
@@ -187,7 +187,7 @@ def test_run_speed_benchmark_restores_debug_events_after_exception(tmp_path, mon
     assert Config.MSDC_DEBUG_EVENTS is True
 
 
-def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, monkeypatch):
+def test_run_speed_benchmark_applies_and_restores_formal_v4_config(tmp_path, monkeypatch):
     from target_module.image_detect_module.config import Config
 
     video = tmp_path / "input.mp4"
@@ -250,7 +250,7 @@ def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, mon
 
     args = argparse.Namespace(
         output_root=str(tmp_path / "out"),
-        run_id="formal-v3",
+        run_id="formal-v4",
         commit_hash="abc123",
         frames=0,
         trackers=["msdc_elt"],
@@ -358,8 +358,8 @@ def test_run_speed_benchmark_applies_selected_msdc_variant(tmp_path, monkeypatch
     assert Config.MSDC_ASSOC_METHOD == "greedy"
 
 
-def test_gated_hungarian_speed_variant_matches_formal_v3_except_association():
-    baseline = benchmark._config_overrides_for_variant("msdc_v3")
+def test_gated_hungarian_speed_variant_matches_formal_v4_except_association():
+    baseline = benchmark._config_overrides_for_variant("msdc_v4")
     hungarian = benchmark._config_overrides_for_variant("gated_hungarian")
 
     assert baseline["MSDC_ASSOC_METHOD"] == "greedy"

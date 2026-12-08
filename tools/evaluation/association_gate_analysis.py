@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import configparser
+from contextlib import ExitStack
+
+import cv2
 import csv
 import hashlib
 import json
@@ -21,7 +23,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from target_module.image_detect_module.config import Config, MSDC_V3_CONFIG
+from target_module.image_detect_module.config import Config
 from target_module.image_detect_module.utils.evidence_state import (
     _iou_batch, _center_distance_batch,
 )
@@ -131,7 +133,13 @@ def analyze(run, output):
     inventory = json.loads((run / 'inventory.json').read_text())
     base = {k: getattr(Config, k) for k in dir(Config)
             if not k.startswith('_') and not callable(getattr(Config, k))}
-    base.update(MSDC_V3_CONFIG)
+    metadata = json.loads((run / 'run_metadata.json').read_text())
+    tracker_name = metadata['tracker_names']['msdc_elt']
+    frozen = json.loads((run / 'effective_config' / f'{tracker_name}.json').read_text())
+    base.update(frozen)
+    # Archived profiles written before motion recovery used detections alone.
+    base['MSDC_PREID_LOST_ONLY'] = frozen.get('MSDC_PREID_LOST_ONLY', False)
+    base['MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX'] = frozen.get('MSDC_MATCHED_LOW_UPDATES_PRIMARY_BOX', False)
     # Disable disk debug only. The ordinary association and lifecycle are unchanged.
     base['MSDC_DEBUG_EVENTS'] = False
     config = SimpleNamespace(**base)
@@ -140,18 +148,21 @@ def analyze(run, output):
     for item in inventory:
         sequence = item['sequence']
         cache = run / 'detections' / f'{sequence}_high_low_detections.jsonl'
-        history = run / 'trackers/msdc_v3_replay/diagnostics' / sequence / 'msdc_tracks.jsonl'
+        history = run / 'trackers' / tracker_name / 'diagnostics' / sequence / 'msdc_tracks.jsonl'
         assert sha256(cache) == item['cache_sha256'], f'Cache changed: {sequence}'
         assert sha256(item['gt']) == item['gt_sha256'], f'GT changed: {sequence}'
-        info = configparser.ConfigParser()
-        info.read(run / 'mot_gt' / sequence / 'seqinfo.ini')
-        shape = (int(info['Sequence']['imHeight']), int(info['Sequence']['imWidth']), 3)
-        frame = np.zeros(shape, dtype=np.uint8)
         tracker = MSDCLifecycleTracker(config=config, debug_dir=output / 'unused_debug')
         started = time.perf_counter()
         mismatches, first_mismatches, frames = 0, [], 0
         with (output / f'{sequence}_pairs.csv').open('w', newline='') as pair_file, \
-                cache.open() as cached, history.open() as historic:
+                cache.open() as cached, history.open() as historic, ExitStack() as stack:
+            cap = None
+            frame = np.zeros((1, 1, 3), dtype=np.uint8)
+            if config.MSDC_PREID_LOST_ONLY:
+                cap = cv2.VideoCapture(item['video'])
+                stack.callback(cap.release)
+                if not cap.isOpened():
+                    raise ValueError(f"Cannot open source video: {item['video']}")
             writer = csv.DictWriter(pair_file, fieldnames=PAIR_FIELDS)
             writer.writeheader()
             audit = AssociationAudit(tracker.evidence_updater, writer)
@@ -160,6 +171,10 @@ def analyze(run, output):
                 row = json.loads(line)
                 frames += 1
                 assert row['frame_id'] == frames
+                if cap is not None:
+                    ok, frame = cap.read()
+                    if not ok:
+                        raise ValueError(f'Video ended before frame {frames}: {sequence}')
                 audit.frame = frames
                 update_tracking_for_frame('msdc_elt', None, tracker, None, frame,
                                           frames - 1, row['file_type'], row['high_boxes'], row['low_boxes'])
@@ -197,7 +212,7 @@ def analyze(run, output):
                    iou_threshold=config.MSDC_ASSOC_IOU_THRESH,
                    center_distance_threshold_pixels=config.MSDC_ASSOC_CENTER_DIST,
                    note='Local alternative assignments hold states fixed; no claim of alternative MOT accuracy.',
-                   dummy_frame='Only array validity checked by current lifecycle; no pixel-dependent work executed.',
+                   frame_source='decode' if config.MSDC_PREID_LOST_ONLY else 'cache_only',
                    totals=total, sequences=summaries, provenance=provenance,
                    source_sha256={str(p.relative_to(ROOT)): sha256(p) for p in [
                        Path(__file__), ROOT/'target_module/image_detect_module/config.py',

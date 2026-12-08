@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import cv2
 import numpy as np
+from target_module.image_detect_module.constants import FORMAL_MSDC_VARIANT
 from target_module.image_detect_module.config import Config
 from tools.evaluation.detection_replay_benchmark import dump_video_detections, replay_tracker_from_cache, load_detection_cache
 from tools.evaluation.msdc_dataset_benchmark import resolve_single_sequence_dataset, read_video_info, VideoInfo, write_motchallenge_gt_sequence, write_diagnostics_for_tracker, _iou
@@ -55,7 +56,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--dataset-root',type=Path,required=True)
     ap.add_argument('--run-root',type=Path,required=True)
-    ap.add_argument('--msdc-variant', choices=['msdc_v3'], default='', help='Load the existing formal profile; omitted means unchanged base Config')
+    ap.add_argument('--msdc-variant', choices=[FORMAL_MSDC_VARIANT], default=FORMAL_MSDC_VARIANT)
     args=ap.parse_args(); root=args.run_root.resolve()
     root.mkdir(parents=True,exist_ok=False)
     save(root/'status.json',{'status':'running','started':time.strftime('%Y-%m-%d %H:%M:%S')})
@@ -68,9 +69,9 @@ def main():
     save(root/'config.json', config)
     videos=sorted(p for p in args.dataset_root.rglob('*') if p.suffix.lower() in {'.mp4','.avi','.mov','.mpeg','.mpg','.m4v'})
     if not videos: raise ValueError('No videos')
-    tracker_names={k:(args.msdc_variant if k=='msdc_elt' and args.msdc_variant else k)+'_replay' for k in METHODS}
+    tracker_names={k:(args.msdc_variant if k=='msdc_elt' else k)+'_replay' for k in METHODS}
     names=list(tracker_names.values())
-    msdc_note = f'MSDC 加载当前项目 {args.msdc_variant} 配置' if args.msdc_variant else 'MSDC 使用基础 Config'
+    msdc_note = f'MSDC 加载当前项目 {args.msdc_variant} 配置'
     save(root/'run_metadata.json', {'tracker_names':tracker_names, 'msdc_variant':args.msdc_variant, 'baseline_input':'all', 'config':config, 'dataset_root':str(args.dataset_root.resolve()), 'timing_scope':'shared detection + replay + MOT render; measured diagnostic/export time excluded from tracker'})
     seqs=[]; phases={k:[] for k in names}; artifacts=[]; inventory=[]; audits=[]
     for video in videos:

@@ -218,7 +218,7 @@ def test_summarize_msdc_diagnostics_uses_per_gt_when_events_are_missing(tmp_path
 def test_write_msdc_diagnostic_summary_writes_header_and_rows(tmp_path):
     output_path = tmp_path / "diagnostics" / "msdc_diagnostic_summary.csv"
     row = {field: "" for field in DIAGNOSTIC_FIELDS}
-    row.update({"seq_name": "seq_a", "tracker": "msdc_v3", "reacquire_success": 1})
+    row.update({"seq_name": "seq_a", "tracker": "msdc_v4", "reacquire_success": 1})
 
     written = write_msdc_diagnostic_summary(output_path, [row])
 
@@ -228,7 +228,7 @@ def test_write_msdc_diagnostic_summary_writes_header_and_rows(tmp_path):
         rows = list(reader)
     assert reader.fieldnames == DIAGNOSTIC_FIELDS
     assert rows[0]["seq_name"] == "seq_a"
-    assert rows[0]["tracker"] == "msdc_v3"
+    assert rows[0]["tracker"] == "msdc_v4"
     assert rows[0]["reacquire_success"] == "1"
 
 

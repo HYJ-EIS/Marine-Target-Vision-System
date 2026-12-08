@@ -45,8 +45,8 @@ def test_removed_lite_trackers_are_rejected(tracker_type):
         MultiObjectTracker(tracker_type=tracker_type)
 
 
-def test_formal_v3_and_baseline_tracker_contract():
-    assert FORMAL_MSDC_VARIANT == "msdc_v3"
+def test_formal_v4_and_baseline_tracker_contract():
+    assert FORMAL_MSDC_VARIANT == "msdc_v4"
     assert PAPER_TRACKER_CHOICES == ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
     assert FORMAL_FRAME_LIMIT == 5400
 
@@ -80,11 +80,11 @@ def test_tracker_choices_are_only_defined_in_shared_constants():
 
 
 def test_formal_msdc_variant_has_method_label():
-    assert FORMAL_MSDC_VARIANT == "msdc_v3"
+    assert FORMAL_MSDC_VARIANT == "msdc_v4"
     assert METHOD_LABELS["bytetrack"] == "FFCA-YOLO + ByteTrack"
     assert METHOD_LABELS["official_ocsort"] == "FFCA-YOLO + OC-SORT (official)"
     assert METHOD_LABELS["official_botsort"] == "FFCA-YOLO + BoT-SORT (official)"
-    assert METHOD_LABELS[FORMAL_MSDC_VARIANT] == "FFCA-YOLO + MS-DC-ELT v3"
+    assert METHOD_LABELS[FORMAL_MSDC_VARIANT] == "FFCA-YOLO + MSDCv4"
     assert METHOD_LABELS["msdc_elt"] == "FFCA-YOLO + MS-DC-ELT"
 
 

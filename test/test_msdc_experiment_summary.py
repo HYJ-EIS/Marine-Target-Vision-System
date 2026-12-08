@@ -33,7 +33,7 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 def _write_summary(path: Path) -> None:
     _write_csv(path, [
         {"tracker": "official_ocsort", "HOTA": "10", "DetA": "20", "AssA": "30", "MOTA": "40", "IDF1": "50", "IDSW": "6", "FP": "7", "FN": "8", "IDTP": "9", "IDFP": "10", "IDFN": "11"},
-        {"tracker": "msdc_v3", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
+        {"tracker": "msdc_v4", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
     ])
 
 
@@ -53,18 +53,18 @@ def _run_summary_cli(
     if with_optional_sources:
         _write_csv(
             tmp_path / "sensitivity/sensitivity_metrics/eval/motchallenge_summary.csv",
-            [{"tracker": "msdc_v3_replay", "MOTA": "42", "IDF1": "52"}],
+            [{"tracker": "msdc_v4_replay", "MOTA": "42", "IDF1": "52"}],
         )
         _write_csv(
             tmp_path / "slice/slice_metrics/slice_metrics.csv",
-            [{"slice_id": "short_gap_1", "tracker": "msdc_v3_replay", "MOTA": "41"}],
+            [{"slice_id": "short_gap_1", "tracker": "msdc_v4_replay", "MOTA": "41"}],
         )
         _write_csv(
             main_root / "diagnostics/msdc_diagnostic_summary.csv",
             [
                 {
                     "seq_name": "seq",
-                    "tracker": "msdc_v3_replay",
+                    "tracker": "msdc_v4_replay",
                     "reacquire_opportunities": "N/A",
                 }
             ],
@@ -116,13 +116,13 @@ def test_main_results_maps_trackers_to_method_labels(tmp_path):
     assert out.read_text(encoding="utf-8-sig").splitlines()[0].startswith("run_name,method,tracker")
 
 
-def test_main_results_include_formal_msdc_v3(tmp_path):
+def test_main_results_include_formal_msdc_v4(tmp_path):
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
         {"tracker": "official_ocsort", "HOTA": "10", "DetA": "20", "AssA": "30", "MOTA": "40", "IDF1": "50", "IDSW": "6", "FP": "7", "FN": "8", "IDTP": "9", "IDFP": "10", "IDFN": "11"},
         {"tracker": "official_botsort", "HOTA": "11", "DetA": "21", "AssA": "31", "MOTA": "41", "IDF1": "51", "IDSW": "5", "FP": "6", "FN": "7", "IDTP": "8", "IDFP": "9", "IDFN": "10"},
         {"tracker": "bytetrack", "HOTA": "9", "DetA": "19", "AssA": "29", "MOTA": "39", "IDF1": "49", "IDSW": "7", "FP": "8", "FN": "9", "IDTP": "10", "IDFP": "11", "IDFN": "12"},
-        {"tracker": "msdc_v3", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
+        {"tracker": "msdc_v4", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
     ])
 
     rows = write_main_results(
@@ -132,8 +132,8 @@ def test_main_results_include_formal_msdc_v3(tmp_path):
         benchmark_root=tmp_path,
     )
 
-    assert [row["tracker"] for row in rows] == ["official_ocsort", "official_botsort", "bytetrack", "msdc_v3"]
-    assert rows[3]["method"] == METHOD_LABELS["msdc_v3"]
+    assert [row["tracker"] for row in rows] == ["official_ocsort", "official_botsort", "bytetrack", "msdc_v4"]
+    assert rows[3]["method"] == METHOD_LABELS["msdc_v4"]
 
 
 def test_main_results_include_replay_tracker_names(tmp_path):
@@ -142,7 +142,7 @@ def test_main_results_include_replay_tracker_names(tmp_path):
         {"tracker": "official_ocsort_replay", "HOTA": "10", "DetA": "20", "AssA": "30", "MOTA": "40", "IDF1": "50", "IDSW": "6", "FP": "7", "FN": "8", "IDTP": "9", "IDFP": "10", "IDFN": "11"},
         {"tracker": "official_botsort_replay", "HOTA": "11", "DetA": "21", "AssA": "31", "MOTA": "41", "IDF1": "51", "IDSW": "5", "FP": "6", "FN": "7", "IDTP": "8", "IDFP": "9", "IDFN": "10"},
         {"tracker": "bytetrack_replay", "HOTA": "9", "DetA": "19", "AssA": "29", "MOTA": "39", "IDF1": "49", "IDSW": "7", "FP": "8", "FN": "9", "IDTP": "10", "IDFP": "11", "IDFN": "12"},
-        {"tracker": "msdc_v3_replay", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
+        {"tracker": "msdc_v4_replay", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
     ])
 
     rows = write_main_results(
@@ -156,13 +156,13 @@ def test_main_results_include_replay_tracker_names(tmp_path):
         "official_ocsort_replay",
         "official_botsort_replay",
         "bytetrack_replay",
-        "msdc_v3_replay",
+        "msdc_v4_replay",
     ]
     assert [row["method"] for row in rows] == [
         METHOD_LABELS["official_ocsort"],
         METHOD_LABELS["official_botsort"],
         METHOD_LABELS["bytetrack"],
-        METHOD_LABELS["msdc_v3"],
+        METHOD_LABELS["msdc_v4"],
     ]
 
 
@@ -185,11 +185,11 @@ def test_ablation_results_keeps_variant_names(tmp_path):
     assert rows[1]["MSDC_USE_REACQUIRE"] == "N/A"
 
 
-def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
+def test_ablation_results_reports_formal_v4_variant_switches(tmp_path):
     variants = [
-        "msdc_v3",
+        "msdc_v4",
         "hits_only_no_evidence",
-        "no_output_nms",
+        "output_nms_on",
         "low_budget_topk16",
     ]
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
@@ -206,10 +206,10 @@ def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
     )
     by_variant = {row["variant"]: row for row in rows}
 
-    assert by_variant["msdc_v3"]["MSDC_REACQUIRE_INTERVAL"] == "1"
-    assert by_variant["msdc_v3"]["MSDC_REACQUIRE_SCORE"] == "0.8"
+    assert by_variant["msdc_v4"]["MSDC_REACQUIRE_INTERVAL"] == "1"
+    assert by_variant["msdc_v4"]["MSDC_REACQUIRE_SCORE"] == "0.8"
     assert by_variant["hits_only_no_evidence"]["MSDC_EVIDENCE_MODE"] == "hits_only"
-    assert by_variant["no_output_nms"]["MSDC_OUTPUT_NMS_ENABLE"] == "0"
+    assert by_variant["output_nms_on"]["MSDC_OUTPUT_NMS_ENABLE"] == "1"
     assert by_variant["low_budget_topk16"]["MSDC_LOW_OBS_TOPK"] == "16"
     assert by_variant["low_budget_topk16"]["MSDC_LOW_OBS_MAX_PER_FRAME"] == "32"
 
@@ -222,7 +222,7 @@ def test_ablation_switches_normalizes_replay_suffix_for_formal_variants():
 def test_ablation_results_include_variant_key_after_variant_for_replay_names(tmp_path):
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
-        {"tracker": "no_output_nms_replay", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
+        {"tracker": "output_nms_on_replay", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
     ])
 
     output_csv = tmp_path / "ablation_results.csv"
@@ -235,9 +235,9 @@ def test_ablation_results_include_variant_key_after_variant_for_replay_names(tmp
 
     header = output_csv.read_text(encoding="utf-8-sig").splitlines()[0].split(",")
     assert header[:3] == ["run_name", "variant", "variant_key"]
-    assert rows[0]["variant"] == "no_output_nms_replay"
-    assert rows[0]["variant_key"] == "no_output_nms"
-    assert rows[0]["MSDC_OUTPUT_NMS_ENABLE"] == "0"
+    assert rows[0]["variant"] == "output_nms_on_replay"
+    assert rows[0]["variant_key"] == "output_nms_on"
+    assert rows[0]["MSDC_OUTPUT_NMS_ENABLE"] == "1"
 
 
 def test_analysis_text_reports_direction_without_inventing_values():
@@ -371,8 +371,8 @@ def test_cli_materializes_optional_sensitivity_slice_and_diagnostic_sources(tmp_
     diagnostic_rows = load_metric_rows(output_root / "diagnostic_results.csv")
     report_text = report_output.read_text(encoding="utf-8")
 
-    assert sensitivity_rows == [{"tracker": "msdc_v3_replay", "MOTA": "42", "IDF1": "52"}]
-    assert slice_rows == [{"slice_id": "short_gap_1", "tracker": "msdc_v3_replay", "MOTA": "41"}]
+    assert sensitivity_rows == [{"tracker": "msdc_v4_replay", "MOTA": "42", "IDF1": "52"}]
+    assert slice_rows == [{"slice_id": "short_gap_1", "tracker": "msdc_v4_replay", "MOTA": "41"}]
     assert diagnostic_rows[0]["reacquire_opportunities"] == "N/A"
     assert "## Sensitivity Results" in report_text
     assert "## Slice Metrics" in report_text

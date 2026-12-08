@@ -37,7 +37,7 @@ def test_write_slice_metric_rows_writes_required_fields(tmp_path):
     output = tmp_path / "slice_metrics.csv"
     row = {
         "seq_name": "seq_a",
-        "tracker": "msdc_v3",
+        "tracker": "msdc_v4",
         "num_slices": 2,
         "total_slice_frames": 5,
         "MOTA": 100.0,
@@ -60,8 +60,8 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
     manifest = tmp_path / "slice_manifest.csv"
     manifest.write_text(
         "seq_name,tracker,gt_id,start_frame,end_frame,length,slice_type\n"
-        "seq_a,msdc_v3,1,10,11,2,short_miss\n"
-        "seq_a,msdc_v3,1,20,21,2,short_miss\n",
+        "seq_a,msdc_v4,1,10,11,2,short_miss\n"
+        "seq_a,msdc_v4,1,20,21,2,short_miss\n",
         encoding="utf-8",
     )
     ablation_root = tmp_path / "ablation"
@@ -78,7 +78,7 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
         ]),
     )
     _write_text(
-        ablation_root / "trackers" / "msdc_v3" / "data" / "seq_a.txt",
+        ablation_root / "trackers" / "msdc_v4" / "data" / "seq_a.txt",
         "\n".join([
             "10,5,10,10,10,10,0.9,-1,-1,-1",
             "11,5,11,10,10,10,0.8,-1,-1,-1",
@@ -100,7 +100,7 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
             "sequences": list(sequences),
             "print_results": print_results,
         })
-        return {"msdc_v3": {"MOTA": 50.0, "IDF1": 60.0, "IDSW": 1, "FP": 2, "FN": 3}}
+        return {"msdc_v4": {"MOTA": 50.0, "IDF1": 60.0, "IDSW": 1, "FP": 2, "FN": 3}}
 
     monkeypatch.setattr(slice_metrics, "run_motchallenge_eval", fake_eval)
 
@@ -110,7 +110,7 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
         output_root=output_root,
     )
 
-    synthetic_seq = "seq_a__msdc_v3__short_miss"
+    synthetic_seq = "seq_a__msdc_v4__short_miss"
     assert metrics_csv == output_root / "slice_metrics.csv"
     assert (output_root / "mot_gt" / synthetic_seq / "gt" / "gt.txt").read_text(encoding="utf-8") == (
         "1,1,10,10,10,10,1,1,1\n"
@@ -118,7 +118,7 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
         "3,1,20,10,10,10,1,1,1\n"
         "4,1,21,10,10,10,1,1,1\n"
     )
-    assert (output_root / "trackers" / "msdc_v3" / "data" / f"{synthetic_seq}.txt").read_text(
+    assert (output_root / "trackers" / "msdc_v4" / "data" / f"{synthetic_seq}.txt").read_text(
         encoding="utf-8"
     ) == (
         "1,5,10,10,10,10,0.9,-1,-1,-1\n"
@@ -132,14 +132,14 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
             "gt_root": output_root / "mot_gt",
             "trackers_root": output_root / "trackers",
             "output_root": output_root / "eval" / synthetic_seq,
-            "trackers": ["msdc_v3"],
+            "trackers": ["msdc_v4"],
             "sequences": [synthetic_seq],
             "print_results": False,
         }
     ]
     rows = list(csv.DictReader((output_root / "slice_metrics.csv").read_text(encoding="utf-8-sig").splitlines()))
     assert rows[0]["seq_name"] == "seq_a"
-    assert rows[0]["tracker"] == "msdc_v3"
+    assert rows[0]["tracker"] == "msdc_v4"
     assert rows[0]["num_slices"] == "2"
     assert rows[0]["total_slice_frames"] == "4"
     assert rows[0]["MOTA"] == "50.0"
@@ -147,7 +147,7 @@ def test_build_slice_metrics_clips_and_reindexes_cumulative_frames(tmp_path, mon
         csv.DictReader((output_root / "eval" / "motchallenge_summary.csv").read_text(encoding="utf-8-sig").splitlines())
     )
     assert eval_rows[0]["seq_name"] == "seq_a"
-    assert eval_rows[0]["tracker"] == "msdc_v3"
+    assert eval_rows[0]["tracker"] == "msdc_v4"
     assert eval_rows[0]["MOTA"] == "50.0"
 
 
@@ -155,19 +155,19 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
     manifest = tmp_path / "slice_manifest.csv"
     manifest.write_text(
         "seq_name,tracker,gt_id,start_frame,end_frame,length,slice_type\n"
-        "seq_a,msdc_v3,1,10,10,1,short_miss\n"
-        "seq_b,no_output_nms,2,5,5,1,short_miss\n",
+        "seq_a,msdc_v4,1,10,10,1,short_miss\n"
+        "seq_b,output_nms_on,2,5,5,1,short_miss\n",
         encoding="utf-8",
     )
     ablation_root = tmp_path / "ablation"
     _write_text(ablation_root / "mot_gt" / "seq_a" / "gt" / "gt.txt", "10,1,10,10,10,10,1,1,1\n")
     _write_text(
-        ablation_root / "trackers" / "msdc_v3" / "data" / "seq_a.txt",
+        ablation_root / "trackers" / "msdc_v4" / "data" / "seq_a.txt",
         "10,5,10,10,10,10,0.9,-1,-1,-1\n",
     )
     _write_text(ablation_root / "mot_gt" / "seq_b" / "gt" / "gt.txt", "5,2,20,20,10,10,1,1,1\n")
     _write_text(
-        ablation_root / "trackers" / "no_output_nms" / "data" / "seq_b.txt",
+        ablation_root / "trackers" / "output_nms_on" / "data" / "seq_b.txt",
         "5,7,20,20,10,10,0.8,-1,-1,-1\n",
     )
     output_root = tmp_path / "slice"
@@ -180,7 +180,7 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
             "sequences": list(sequences),
         })
         tracker = list(trackers)[0]
-        return {tracker: {"MOTA": 90.0 if tracker == "msdc_v3" else 80.0, "IDF1": 70.0}}
+        return {tracker: {"MOTA": 90.0 if tracker == "msdc_v4" else 80.0, "IDF1": 70.0}}
 
     monkeypatch.setattr(slice_metrics, "run_motchallenge_eval", fake_eval)
 
@@ -190,21 +190,21 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
         output_root=output_root,
     )
 
-    seq_a = "seq_a__msdc_v3__short_miss"
-    seq_b = "seq_b__no_output_nms__short_miss"
+    seq_a = "seq_a__msdc_v4__short_miss"
+    seq_b = "seq_b__output_nms_on__short_miss"
     assert calls == [
-        {"output_root": output_root / "eval" / seq_a, "trackers": ["msdc_v3"], "sequences": [seq_a]},
-        {"output_root": output_root / "eval" / seq_b, "trackers": ["no_output_nms"], "sequences": [seq_b]},
+        {"output_root": output_root / "eval" / seq_a, "trackers": ["msdc_v4"], "sequences": [seq_a]},
+        {"output_root": output_root / "eval" / seq_b, "trackers": ["output_nms_on"], "sequences": [seq_b]},
     ]
     metric_rows = list(csv.DictReader((output_root / "slice_metrics.csv").read_text(encoding="utf-8-sig").splitlines()))
     eval_rows = list(
         csv.DictReader((output_root / "eval" / "motchallenge_summary.csv").read_text(encoding="utf-8-sig").splitlines())
     )
     assert [(row["seq_name"], row["tracker"], row["MOTA"]) for row in metric_rows] == [
-        ("seq_a", "msdc_v3", "90.0"),
-        ("seq_b", "no_output_nms", "80.0"),
+        ("seq_a", "msdc_v4", "90.0"),
+        ("seq_b", "output_nms_on", "80.0"),
     ]
     assert [(row["seq_name"], row["tracker"], row["MOTA"]) for row in eval_rows] == [
-        ("seq_a", "msdc_v3", "90.0"),
-        ("seq_b", "no_output_nms", "80.0"),
+        ("seq_a", "msdc_v4", "90.0"),
+        ("seq_b", "output_nms_on", "80.0"),
     ]

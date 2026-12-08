@@ -11,7 +11,7 @@ from tools.evaluation import run_msdc_sensitivity_benchmark as sensitivity
 
 
 def test_sensitivity_tracker_name_is_replay_safe():
-    assert sensitivity.sensitivity_tracker_name("msdc_v3") == "msdc_v3_replay"
+    assert sensitivity.sensitivity_tracker_name("msdc_v4") == "msdc_v4_replay"
     assert sensitivity.sensitivity_tracker_name("msdc_confirm_score_2p0") == "msdc_confirm_score_2p0_replay"
 
 
@@ -20,7 +20,7 @@ def test_build_dynamic_variant_envs_parses_matrix_rows(tmp_path):
     with matrix_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=["variant", "parameter", "value", "env_json"])
         writer.writeheader()
-        writer.writerow({"variant": "msdc_v3", "parameter": "baseline", "value": "baseline", "env_json": ""})
+        writer.writerow({"variant": "msdc_v4", "parameter": "baseline", "value": "baseline", "env_json": ""})
         writer.writerow(
             {
                 "variant": "msdc_confirm_score_2p0",
@@ -33,9 +33,9 @@ def test_build_dynamic_variant_envs_parses_matrix_rows(tmp_path):
     rows = sensitivity.read_matrix(matrix_path)
     envs = sensitivity.build_dynamic_variant_envs(rows)
 
-    assert [row["variant"] for row in rows] == ["msdc_v3", "msdc_confirm_score_2p0"]
+    assert [row["variant"] for row in rows] == ["msdc_v4", "msdc_confirm_score_2p0"]
     assert envs == {
-        "msdc_v3": {},
+        "msdc_v4": {},
         "msdc_confirm_score_2p0": {
             "MSDC_CONFIRM_SCORE": "2.0",
             "MSDC_OUTPUT_NMS_ENABLE": "True",

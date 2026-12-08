@@ -159,7 +159,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export tracker output as MOTChallenge result txt")
     parser.add_argument("--input", required=True, help="Input video path")
     parser.add_argument("--output-root", default="results/motchallenge_trackers")
-    parser.add_argument("--tracker", required=True, choices=TRACKER_CHOICES)
+    parser.add_argument("--tracker", default=Config.VIDEO_TRACKER_TYPE, choices=TRACKER_CHOICES)
     parser.add_argument("--tracker-name", default="", help="Output tracker folder name; default is --tracker")
     parser.add_argument("--seq-name", default="", help="Sequence name; default is input video stem")
     parser.add_argument("--file-type", default="", choices=["", "visible", "infrared"])

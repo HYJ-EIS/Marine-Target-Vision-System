@@ -265,10 +265,6 @@ def test_high_observation_accumulates_into_active_track():
     assert events == []
 
     tracks, events = updater.update_tracks(tracks, [_obs(2, source="high_det")], frame_idx=2)
-    assert tracks[0].state == TrackState.CANDIDATE
-    assert events == []
-
-    tracks, events = updater.update_tracks(tracks, [_obs(3, source="high_det")], frame_idx=3)
     assert tracks[0].state == TrackState.ACTIVE
     assert tracks[0].public_id == 1
     assert tracks[0].hits == Config.MSDC_CONFIRM_MIN_HITS
@@ -380,7 +376,7 @@ def test_low_only_observation_spawns_ordinary_candidate():
     assert [event.event_type for event in events] == ["CONFIRM_ACTIVE"]
 
 
-def test_low_detection_supports_active_without_refreshing_primary_box():
+def test_matched_low_detection_refreshes_active_primary_box():
     updater = EvidenceStateUpdater(Config)
     track = EvidenceTrack(
         gid=1,
@@ -406,8 +402,8 @@ def test_low_detection_supports_active_without_refreshing_primary_box():
     )
 
     assert tracks[0].state == TrackState.ACTIVE
-    assert tracks[0].box == [10, 10, 30, 30]
-    assert tracks[0].velocity == [0.0, 0.0]
+    assert tracks[0].box.tolist() == [45, 10, 65, 30]
+    assert tracks[0].velocity == [35.0, 0.0]
     assert tracks[0].last_seen == 5
     assert tracks[0].last_real_det_frame == 5
     assert tracks[0].real_det_hits == 5

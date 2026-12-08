@@ -53,28 +53,23 @@ from tools.evaluation.msdc_diagnostic_metrics import (
     summarize_msdc_diagnostics,
     write_msdc_diagnostic_summary,
 )
-from tools.experiments.run_msdc_ablation import TRACKING_VARIANTS
+from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS
 
 SUMMARY_FIELDS = ["tracker", "variant", "replay_detections", *METRIC_FIELDS]
 
-# These fixed v3 configurations use detections alone. V4 also needs decoded frames for motion.
-CACHE_ONLY_MSDC_VARIANTS = frozenset({
-    FORMAL_MSDC_VARIANT,
-    "paper_no_a", "paper_count_e", "paper_no_r", "paper_count_e_no_r",
-    "paper_full_s0", "paper_no_r_s0", "paper_lost_only_s0", "paper_removed_only_s0",
-    *(f"paper_assoc_d{distance}" for distance in (40, 60, 100, 120)),
-    *(f"paper_candidate_t{theta}" for theta in (15, 20, 30, 35)),
-})
+# Pixel-independent paper ablations can reuse the detection cache without video decoding.
+CACHE_ONLY_MSDC_VARIANTS = frozenset(
+    name for name, env in ABLATION_VARIANTS.items()
+    if name.startswith("paper_") and env.get("MSDC_PREID_LOST_ONLY") == "0"
+)
 
 
 def _validate_replay_frame_source(frame_source, tracker_type, variant, max_frames, env_override=None):
     if frame_source not in {"decode", "cache_only"}:
         raise ValueError(f"Unsupported replay frame_source: {frame_source}")
     if frame_source == "cache_only":
-        if variant == "msdc_v4":
-            raise ValueError("msdc_v4 requires --frame-source decode for camera motion compensation")
         if tracker_type != "msdc_elt" or variant not in CACHE_ONLY_MSDC_VARIANTS:
-            raise ValueError("cache_only is restricted to the seventeen fixed paper MSDC configurations")
+            raise ValueError("cache_only requires a pixel-independent paper ablation. Use --frame-source decode for V4 motion.")
         if type(max_frames) is not int or max_frames <= 0:
             raise ValueError("cache_only requires an explicit positive frame count N")
         if env_override is not None:
@@ -149,6 +144,28 @@ def write_detection_cache(path: str | Path, rows: Iterable[dict]) -> Path:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
     return path
+
+
+def restore_cache(stage_log, destination):
+    """Copy original detection fields; never read low_only or tracker output."""
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    n=0
+    with Path(stage_log).open() as source, destination.open('w') as out:
+        for line in source:
+            row=json.loads(line)
+            if row['frame_idx']!=n:
+                raise ValueError(f'Non-contiguous input log at {n}: {stage_log}')
+            n+=1
+            entry={'frame_id':n,'file_type':row['file_type'],'replay_detections':True,
+                   'high_boxes':[],'low_boxes':[]}
+            for box in row['boxes']:
+                key={'high_det':'high_boxes','low_det':'low_boxes'}.get(box['stage'])
+                if key:
+                    entry[key].append({k:box[k] for k in ('x','y','w','h','confidence','class')})
+            out.write(json.dumps(entry,ensure_ascii=False)+'\n')
+    if not n:
+        raise ValueError('Empty input log')
+    return n
 
 
 def load_detection_cache(path: str | Path, max_frames: int = 0) -> list[dict]:
@@ -382,18 +399,19 @@ def _restore_config(old_values: dict[str, object]) -> None:
 
 
 def _complete_msdc_variant_env(variant: str) -> dict[str, str]:
-    if variant not in TRACKING_VARIANTS:
+    if variant not in ABLATION_VARIANTS:
         raise ValueError(f"Unsupported MS-DC replay variant: {variant}")
-    env = dict(TRACKING_VARIANTS[variant])
+    env = dict(ABLATION_VARIANTS[variant])
     env.setdefault("MSDC_DEBUG_EVENTS", "1")
     return env
 
 
 @contextmanager
 def msdc_variant_context(variant: str, env_override: dict[str, str] | None = None):
+    if variant == "msdc_v3":
+        raise ValueError(f"Unsupported MS-DC replay variant: {variant}")
     if env_override is not None:
-        base = variant if variant == "msdc_v4" else FORMAL_MSDC_VARIANT
-        env_delta = _complete_msdc_variant_env(base)
+        env_delta = _complete_msdc_variant_env(variant if variant in ABLATION_VARIANTS else FORMAL_MSDC_VARIANT)
         env_delta.update(env_override)
     else:
         env_delta = _complete_msdc_variant_env(variant)
@@ -500,7 +518,7 @@ def replay_tracker_from_cache(
         raise ValueError(f"Unsupported baseline input: {baseline_input}")
     if tracker_type not in DATASET_EXPORT_TRACKER_CHOICES:
         raise ValueError(f"Unsupported replay tracker: {tracker_type}")
-    if tracker_type == "msdc_elt" and variant and variant not in TRACKING_VARIANTS and env_override is None:
+    if tracker_type == "msdc_elt" and variant and variant not in ABLATION_VARIANTS and env_override is None:
         raise ValueError(f"Unsupported MS-DC replay variant: {variant}")
 
     input_video = Path(input_video)
@@ -859,10 +877,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=DATASET_EXPORT_TRACKER_CHOICES,
         default=list(DATASET_EXPORT_TRACKER_CHOICES),
     )
-    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(TRACKING_VARIANTS))
+    parser.add_argument("--variants", nargs="+", default=[FORMAL_MSDC_VARIANT], choices=list(ABLATION_VARIANTS))
     parser.add_argument("--progress-interval", type=int, default=0)
     parser.add_argument("--frame-source", choices=("decode", "cache_only"), default="decode",
-                        help="cache_only: fixed paper MSDC replay using completed main metadata/cache, with no pixel decoding")
+                        help="cache_only: pixel-independent paper ablations only")
     parser.add_argument("--baseline-input", choices=["high", "all"], default="high",
                         help="Baseline input: high boxes, or the complete low-threshold cache (includes high boxes)")
     parser.add_argument("--render", action="store_true", help="Render annotated videos after replay exports")
@@ -885,14 +903,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if int(args.progress_interval) < 0:
         parser.error("--progress-interval must be >= 0")
     if args.frame_source == "cache_only":
-        if "msdc_v4" in args.variants:
-            parser.error("msdc_v4 requires --frame-source decode for camera motion compensation")
         if args.formal_frame_limit <= 0:
             parser.error("cache_only requires explicit --formal-frame-limit N > 0")
         if not args.source_detection_cache_root:
             parser.error("cache_only requires --source-detection-cache-root")
         if args.trackers != ["msdc_elt"] or any(name not in CACHE_ONLY_MSDC_VARIANTS for name in args.variants):
-            parser.error("cache_only is restricted to the seventeen fixed paper MSDC configurations")
+            parser.error("cache_only requires a pixel-independent paper ablation. Use --frame-source decode for V4 motion.")
     return args
 
 

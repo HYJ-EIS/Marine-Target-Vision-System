@@ -63,10 +63,10 @@ def test_analyze_record_uses_saved_class_protocol_and_preserves_historical_match
     (gt_root / 'seqinfo.ini').write_text('[Sequence]\nframeRate=2\nseqLength=2\n')
     (gt_root / 'gt/gt.txt').write_text('1,1,10,10,20,20,1,1,1\n2,1,10,10,20,20,1,1,1\n')
     (gt_root / 'gt/labels.txt').write_text('\n'.join(Config.CLASSES) + '\n')
-    pred = run / 'trackers/msdc_v3_replay/data/seq.txt'
+    pred = run / 'trackers/msdc_v4_replay/data/seq.txt'
     pred.parent.mkdir(parents=True)
     pred.write_text('1,10,10,10,20,20,.9,3,-1,-1\n2,10,10,10,20,20,.9,3,-1,-1\n')
-    ref = run / 'eval/msdc_v3_replay/pedestrian_detailed.csv'
+    ref = run / 'eval/msdc_v4_replay/pedestrian_detailed.csv'
     ref.parent.mkdir(parents=True)
     if require_class_match:
         (run / 'eval/evaluation_protocol.json').write_text(json.dumps({'class_consistency_required': True}))

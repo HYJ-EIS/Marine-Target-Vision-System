@@ -12,7 +12,7 @@ PAPER_TRACKER_CHOICES = ("official_ocsort", "official_botsort", "bytetrack", "ms
 DATASET_EXPORT_TRACKER_CHOICES = ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
 
 FORMAL_FRAME_LIMIT = 5400
-FORMAL_MSDC_VARIANT = "msdc_v3"
+FORMAL_MSDC_VARIANT = "msdc_v4"
 MAIN_MSDC_TRACKER = FORMAL_MSDC_VARIANT
 SUMMARY_MAIN_TRACKERS = {"official_ocsort", "official_botsort", "bytetrack", "msdc_elt", MAIN_MSDC_TRACKER}
 
@@ -80,6 +80,5 @@ METHOD_LABELS = {
     "official_ocsort": "FFCA-YOLO + OC-SORT (official)",
     "official_botsort": "FFCA-YOLO + BoT-SORT (official)",
     "msdc_elt": "FFCA-YOLO + MS-DC-ELT",
-    FORMAL_MSDC_VARIANT: "FFCA-YOLO + MS-DC-ELT v3",
-    "msdc_v4": "FFCA-YOLO + MSDCv4",
+    FORMAL_MSDC_VARIANT: "FFCA-YOLO + MSDCv4",
 }

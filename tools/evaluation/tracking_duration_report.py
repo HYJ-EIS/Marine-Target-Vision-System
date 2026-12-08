@@ -216,13 +216,13 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def latest_v3(rows):
+def latest_v4(rows):
     selected = {}
     def stamp(row):
         dates = re.findall(r'20\d{6}(?:_\d{6})?', row['run'])
         return max(dates, default='')
     for row in rows:
-        if row['tracker'] == 'msdc_v3_replay':
+        if row['tracker'] == 'msdc_v4_replay':
             old = selected.get(row['sequence'])
             if old is None or stamp(row) > stamp(old):
                 selected[row['sequence']] = row
@@ -261,7 +261,7 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
                  'IDF1','MOTA','HOTA','Frag','missed_seconds','identity_consistent_seconds',
                  'sustained_seconds','segment_count','output_min_box_size','run']
     notes = [
-        ('统计范围', f"{manifest['counts']['unique_sequences']} 段不同视频、{len(rows)} 组既有评测记录；其中 {len(selected)} 段有 V3。主表每视频只取最新可用 V3；历史明细不可直接累加。"),
+        ('统计范围', f"{manifest['counts']['unique_sequences']} 段不同视频、{len(rows)} 组既有评测记录；其中 {len(selected)} 段有 V4。主表每视频只取最新可用 V4；历史明细不可直接累加。"),
         ('运行性质', '本报告只分析历史 MOT 导出，不运行检测或跟踪，不属于一次新的正式测试。'),
         ('有效跟踪时长', '按已有 CLEAR 规则进行逐帧一对一匹配，IoU≥0.5；有效目标帧数÷该视频FPS。允许中断后继续累计，也允许ID改变，因此不等同于稳定跟踪时长。'),
         ('有效跟踪率', '有效跟踪时长÷有效标注目标时长×100%。多目标分别累计：两个目标各可观测10秒，分母为20目标秒。'),
@@ -272,10 +272,10 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
         ('漏跟后恢复次数', '同一连续GT区间内，匹配→至少一帧漏匹配→再次匹配计1次。首次检出前的等待、末尾未恢复和GT缺帧不计；直接换号另由IDSW表示。'),
         ('TrackEval Frag差异', '保留原评测Frag。当前vendored CLEAR在整帧无GT或无预测时直接跳过部分状态更新；它与逐帧漏跟后恢复次数不完全相同，不混用两列。'),
         ('编号及类别', '按各run的evaluation_protocol.json选择匹配：要求类别一致的新协议同时检查类别与IoU；无协议的历史结果保持忽略类别。CSV记录class_consistency_required，身份编号不按类别拆分。'),
-        ('配置版本', f'主表V3实际最小输出尺寸为{minimum_sizes}像素，以各run的effective_config为准；不同配置结果分开保存。'),
+        ('配置版本', f'主表V4实际最小输出尺寸为{minimum_sizes}像素，以各run的effective_config为准；不同配置结果分开保存。'),
         ('时间轴', '使用各run的seqinfo帧率换算；不是处理程序耗时。评测时间轴长度不一定等于源视频解码长度，尤其旧5400帧评测有填充范围。'),
         ('速度', '本次不重测运行速度；原run速度和阶段计时路径在source_artifacts.csv中。读取本报告的计算耗时不能当作跟踪FPS。'),
-        ('比较范围', '差值仅在同一run、同一视频内计算；baseline相对变化=（V3−baseline）÷baseline。不同视频或历史配置不作公平性等价假设，也不将重复run当随机种子。'),
+        ('比较范围', '差值仅在同一run、同一视频内计算；baseline相对变化=（V4−baseline）÷baseline。不同视频或历史配置不作公平性等价假设，也不将重复run当随机种子。'),
         ('验证', '全部记录的TP/FN/FP/IDSW、GT框数和预测框数已逐项与原TrackEval detailed核对；analysis.json记录输入哈希。'),
     ]
     def table(data, keys):
@@ -286,7 +286,7 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
                          ['| '+' | '.join(fmt(r.get(k)) for k in keys)+' |' for r in data])
     report = ['# 已有跟踪视频的有效时长统计', '',
               f'统计日期 {date.today().isoformat()}。所有时间单位为秒；多目标累计时长使用“目标秒”。', '',
-              '## 最新可用 V3 结果', '',
+              '## 最新可用 V4 结果', '',
               table(selected, main_keys[:11]), '',
               '主表按视频去重，包含不同日期的历史配置；不将六段数据合成一次同配置正式评测。', '',
               '## 四段摇晃视频的同次运行对比', '']
@@ -297,17 +297,17 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
     shaking_run = max(complete_shaking_runs, key=lambda run: max(re.findall(r'20\d{6}(?:_\d{6})?',run),default=''),default=None)
     shaking = [r for r in rows if r['run']==shaking_run and r['sequence'] in shaking_sequences]
     report.append(table(shaking,['sequence','tracker','effective_seconds','effective_percent','longest_seconds','IDSW','IDF1','MOTA','HOTA']))
-    v3_shaking = [r for r in shaking if r['tracker']=='msdc_v3_replay']
-    if v3_shaking:
-        total_observed = sum(r['observable_seconds'] for r in v3_shaking)
-        total_effective = sum(r['effective_seconds'] for r in v3_shaking)
-        total_longest = sum(r['longest_seconds'] for r in v3_shaking)
-        report += ['', f'四段视频V3：有效跟踪 {total_effective:.2f}/{total_observed:.2f} 目标秒'
+    v4_shaking = [r for r in shaking if r['tracker']=='msdc_v4_replay']
+    if v4_shaking:
+        total_observed = sum(r['observable_seconds'] for r in v4_shaking)
+        total_effective = sum(r['effective_seconds'] for r in v4_shaking)
+        total_longest = sum(r['longest_seconds'] for r in v4_shaking)
+        report += ['', f'四段视频V4：有效跟踪 {total_effective:.2f}/{total_observed:.2f} 目标秒'
                    f'（{percent(total_effective,total_observed):.2f}%）；各目标最长连续段合计 '
                    f'{total_longest:.2f} 目标秒（{percent(total_longest,total_observed):.2f}%）。']
     selected_keys={(r['run'],r['sequence'],r['tracker']) for r in selected}
     selected_targets=[t for t in targets if (t['run'],t['sequence'],t['tracker']) in selected_keys]
-    report += ['', '## V3逐目标结果', '',table(selected_targets,
+    report += ['', '## V4逐目标结果', '',table(selected_targets,
         ['sequence','gt_id','observable_seconds','effective_seconds','effective_percent','longest_seconds',
          'missed_then_recovered_count','identity_switches']), '',
         '## 主要发现', '']
@@ -315,9 +315,9 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
         report.append(f"- {row['sequence']}：累计正确匹配率 {row['effective_percent']:.2f}%，"
                       f"最长连续占比 {row['longest_percent']:.2f}%；"
                       f"漏跟后恢复 {row['missed_then_recovered_count']} 次，IDSW {row['IDSW']} 次。")
-    non_v3 = sorted({r['sequence'] for r in rows} - {r['sequence'] for r in selected})
-    if non_v3:
-        report.append('- 仅有其他方法历史结果、未发现V3导出的视频：'+', '.join(non_v3)+'。详见全部历史结果表。')
+    non_v4 = sorted({r['sequence'] for r in rows} - {r['sequence'] for r in selected})
+    if non_v4:
+        report.append('- 仅有其他方法历史结果、未发现V4导出的视频：'+', '.join(non_v4)+'。详见全部历史结果表。')
     report += ['',
         '## 后续验证建议', '',
         '结合逐目标结果检查漏跟、直接换号和恢复后的身份；确认稳定片段的最短时长及GT可观测时间口径后，再报告稳定跟踪率。', '',
@@ -325,9 +325,9 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
     report += [f'- **{name}**：{text}' for name,text in notes]
     report += ['', '## 文件', '',
                '- `跟踪时长统计.xlsx`：中文汇总、逐目标数据、全部历史记录和连续片段。',
-               '- `latest_v3.csv` / `latest_v3_targets.csv`：主表的原始数值。',
+               '- `latest_v4.csv` / `latest_v4_targets.csv`：主表的原始数值。',
                f'- `all_runs.csv` / `targets.csv` / `segments.csv`：全部历史记录及{len(segments)}个片段。',
-               '- `comparisons.csv`：同run的V3相对其他方法的绝对差值和相对变化。',
+               '- `comparisons.csv`：同run的V4相对其他方法的绝对差值和相对变化。',
                '- `analysis.json`：计算口径、源文件哈希、排除条目。',
                '- `source_artifacts.csv`：原有速度、阶段耗时、评测汇总、可视化视频路径。', '']
     (output/'REPORT.md').write_text('\n'.join(report), encoding='utf-8')
@@ -376,7 +376,7 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
         for cell in line:
             cell.alignment=Alignment(wrap_text=True,vertical='top')
         wb['口径说明'].row_dimensions[line[0].row].height=48
-    ws=sheet('V3视频汇总',selected,main_keys)
+    ws=sheet('V4视频汇总',selected,main_keys)
     chart=BarChart()
     chart.title='累计正确匹配与最长连续占比'
     chart.y_axis.title='百分比'
@@ -386,7 +386,7 @@ def write_report(output, rows, targets, segments, selected, comparisons, manifes
     chart.width=28
     chart.height=13
     ws.add_chart(chart,'A11')
-    sheet('V3逐目标',selected_targets)
+    sheet('V4逐目标',selected_targets)
     sheet('摇晃四视频四方法',shaking,['sequence','tracker']+main_keys[1:])
     sheet('全部历史结果',rows)
     sheet('全部目标',targets)
@@ -406,24 +406,24 @@ def run_analysis(results_root, output, minimum_seconds):
         targets.extend(ts)
         segments.extend(ss)
         provenance.append(source)
-    selected = latest_v3(rows)
+    selected = latest_v4(rows)
     selected_keys = {(r['run'], r['sequence'], r['tracker']) for r in selected}
     selected_targets = [t for t in targets if (t['run'],t['sequence'],t['tracker']) in selected_keys]
     # Pair comparisons only within the exact same run and sequence.
     comparisons = []
-    for v3 in [r for r in rows if r['tracker']=='msdc_v3_replay']:
+    for v4 in [r for r in rows if r['tracker']=='msdc_v4_replay']:
         for other in rows:
-            if other['run'] != v3['run'] or other['sequence'] != v3['sequence'] or other is v3:
+            if other['run'] != v4['run'] or other['sequence'] != v4['sequence'] or other is v4:
                 continue
-            comparisons.append(dict(run=v3['run'], sequence=v3['sequence'], baseline=other['tracker'],
-                v3_effective_seconds=v3['effective_seconds'], baseline_effective_seconds=other['effective_seconds'],
-                effective_seconds_delta=v3['effective_seconds']-other['effective_seconds'],
-                effective_relative_percent=percent(v3['effective_seconds']-other['effective_seconds'], other['effective_seconds']),
-                effective_rate_delta_pp=v3['effective_percent']-other['effective_percent'],
-                longest_seconds_delta=v3['longest_seconds']-other['longest_seconds'],
-                IDSW_delta=v3['IDSW']-other['IDSW'], IDF1_delta_pp=v3['IDF1']-other['IDF1']))
-    for name, data in [('all_runs',rows),('latest_v3',selected),('targets',targets),
-                       ('latest_v3_targets',selected_targets),('segments',segments),('comparisons',comparisons)]:
+            comparisons.append(dict(run=v4['run'], sequence=v4['sequence'], baseline=other['tracker'],
+                v4_effective_seconds=v4['effective_seconds'], baseline_effective_seconds=other['effective_seconds'],
+                effective_seconds_delta=v4['effective_seconds']-other['effective_seconds'],
+                effective_relative_percent=percent(v4['effective_seconds']-other['effective_seconds'], other['effective_seconds']),
+                effective_rate_delta_pp=v4['effective_percent']-other['effective_percent'],
+                longest_seconds_delta=v4['longest_seconds']-other['longest_seconds'],
+                IDSW_delta=v4['IDSW']-other['IDSW'], IDF1_delta_pp=v4['IDF1']-other['IDF1']))
+    for name, data in [('all_runs',rows),('latest_v4',selected),('targets',targets),
+                       ('latest_v4_targets',selected_targets),('segments',segments),('comparisons',comparisons)]:
         write_csv(output / f'{name}.csv', data)
     manifest = dict(analysis_type='postprocess_existing_exports_not_new_benchmark',
                     matching='Per-run CLEAR convention; IoU >= 0.5; same class when required by saved evaluation protocol',
@@ -433,11 +433,11 @@ def run_analysis(results_root, output, minimum_seconds):
                     longest='Sum of one longest consecutive-frame same-ID segment per GT ID',
                     sustained=f'Sum of whole same-ID segments lasting at least {minimum_seconds}s; supplementary retrospective definition',
                     recovery='Matched -> one or more unmatched annotated frames -> matched, within a consecutive GT episode',
-                    scope='Existing evaluable historical runs, excluding explicit tests/smoke/partial; latest V3 per sequence in primary table',
+                    scope='Existing evaluable historical runs, excluding explicit tests/smoke/partial; latest V4 per sequence in primary table',
                     uncertainty='Runs without class-consistent protocol retain historical class-agnostic matching. Annotation gaps excluded; completeness not verified. Historical configurations differ.',
                     fps='seqinfo.ini; constant-rate frame/FPS conversion, not per-frame timestamps',
                     counts=dict(records=len(rows), unique_sequences=len({r['sequence'] for r in rows}),
-                                latest_v3_sequences=len(selected), targets=len(targets)),
+                                latest_v4_sequences=len(selected), targets=len(targets)),
                     sources=provenance, excluded=excluded,
                     code_sha256=digest(__file__), matching_code_sha256=digest(ROOT/'tools/evaluation/stable_tracking_analysis.py'))
     (output/'analysis.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n')

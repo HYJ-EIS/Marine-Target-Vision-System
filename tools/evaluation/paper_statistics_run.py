@@ -33,7 +33,7 @@ class Method:
 def methods_for_run(run_root, spec, phase):
     metadata = load_json(run_root/'main/run_metadata.json')
     names = metadata['tracker_names']
-    methods = [Method('Full', 'main', names['msdc_elt'], 'msdc_v3', True)]
+    methods = [Method('Full', 'main', names['msdc_elt'], names['msdc_elt'].removesuffix('_replay'), True)]
     methods.extend(Method(label, 'main', names[kind], kind, False) for kind, label in
                    (('bytetrack', 'ByteTrack'), ('official_ocsort', 'OC-SORT'), ('official_botsort', 'BoT-SORT')))
     labels = {row['name']: row['label'] for row in spec['variants']}
@@ -184,8 +184,8 @@ def sensitivity_rows(spec, records):
             ('distance', 'association_center_parameter', spec['sensitivity']['association_center_parameter'], 80, 'paper_assoc_d'),
             ('confirmation', 'candidate_only_confirmation_threshold', spec['sensitivity']['candidate_only_confirmation_threshold'], 2.5, 'paper_candidate_t')):
             for value in values:
-                variant = 'msdc_v3' if value == center else prefix+(str(int(value)) if name == 'distance' else str(int(value*10)))
-                label = 'Full' if variant == 'msdc_v3' else labels[variant]
+                suffix = str(int(value)) if name == 'distance' else str(int(value*10))
+                label = 'Full' if value == center else labels[prefix + suffix]
                 result[name].append({**data[label], 'parameter': key, 'parameter_value': value, 'is_full_center': value == center})
     return result
 

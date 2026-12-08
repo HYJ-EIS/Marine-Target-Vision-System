@@ -177,7 +177,7 @@ def test_statistics_reads_actual_lifecycle_logs(tmp_path):
     assert summary['false_confirmations'] == 0
     assert summary['lost_reuse_actions'] == 1
     assert summary['reuse_precision'] == 1
-    assert first_active[1] == 4
+    assert first_active[1] == 3
 
 
 def _write(path, text):

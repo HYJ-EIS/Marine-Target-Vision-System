@@ -10,7 +10,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from target_module.image_detect_module.constants import FORMAL_FRAME_LIMIT, FORMAL_MSDC_VARIANT
-from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS, FORMAL_V3_ENV
+from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS, FORMAL_V4_ENV
 from tools.evaluation import run_msdc_paper_experiments as runner
 from tools.evaluation.run_msdc_paper_experiments import (
     build_ablation_cache_only_command,
@@ -64,14 +64,14 @@ def test_main_command_uses_full_video_and_render():
     assert cmd[cmd.index("--variants") + 1] == FORMAL_MSDC_VARIANT
 
 
-def test_formal_v3_env_freezes_expected_switches():
-    assert FORMAL_MSDC_VARIANT == "msdc_v3"
-    assert ABLATION_VARIANTS[FORMAL_MSDC_VARIANT] == FORMAL_V3_ENV
-    assert FORMAL_V3_ENV["MSDC_USE_REACQUIRE"] == "1"
-    assert FORMAL_V3_ENV["MSDC_OUTPUT_NMS_ENABLE"] == "1"
-    assert FORMAL_V3_ENV["MSDC_OUTPUT_MAX_REAL_DET_AGE"] == "3"
-    assert FORMAL_V3_ENV["MSDC_LOW_OBS_TOPK"] == "32"
-    assert FORMAL_V3_ENV["MSDC_ASSOC_METHOD"] == "greedy"
+def test_formal_v4_env_freezes_expected_switches():
+    assert FORMAL_MSDC_VARIANT == "msdc_v4"
+    assert ABLATION_VARIANTS[FORMAL_MSDC_VARIANT] == FORMAL_V4_ENV
+    assert FORMAL_V4_ENV["MSDC_USE_REACQUIRE"] == "1"
+    assert FORMAL_V4_ENV["MSDC_OUTPUT_NMS_ENABLE"] == "0"
+    assert FORMAL_V4_ENV["MSDC_OUTPUT_MAX_REAL_DET_AGE"] == "3"
+    assert FORMAL_V4_ENV["MSDC_LOW_OBS_TOPK"] == "32"
+    assert FORMAL_V4_ENV["MSDC_ASSOC_METHOD"] == "greedy"
     assert ABLATION_VARIANTS["gated_hungarian"]["MSDC_ASSOC_METHOD"] == "gated_hungarian"
 
 
@@ -141,7 +141,7 @@ def test_ablation_command_includes_required_variants():
         FORMAL_MSDC_VARIANT,
         "no_direct_reacquire",
         "hits_only_no_evidence",
-        "no_output_nms",
+        "output_nms_on",
         "no_output_real_det_age_gate",
         "low_budget_off",
         "low_budget_topk16",
@@ -510,14 +510,14 @@ def test_run_command_executes_child_from_repo_root(tmp_path, monkeypatch):
     assert calls == [{"cmd": ["python", "script.py"], "check": True, "cwd": tmp_path}]
 
 
-def test_formal_v3_ablation_variants_are_available():
+def test_formal_v4_ablation_variants_are_available():
     from tools.experiments.run_msdc_ablation import ABLATION_VARIANTS, _variant_env
 
     expected = {
         FORMAL_MSDC_VARIANT,
         "no_direct_reacquire",
         "hits_only_no_evidence",
-        "no_output_nms",
+        "output_nms_on",
         "no_output_real_det_age_gate",
         "low_budget_off",
         "low_budget_topk16",
@@ -557,7 +557,7 @@ def test_formal_v3_ablation_variants_are_available():
     assert every_frame_env["MSDC_REMOVED_RECOVERY_ENABLE"] == "1"
 
 
-def test_formal_v3_ablation_execution_env_ignores_ambient_msdc_overrides(monkeypatch):
+def test_formal_v4_ablation_execution_env_ignores_ambient_msdc_overrides(monkeypatch):
     from tools.experiments.run_msdc_ablation import _execution_env, _variant_env
 
     monkeypatch.setenv("MSDC_CONFIRM_REQUIRE_HIGH_DET", "0")

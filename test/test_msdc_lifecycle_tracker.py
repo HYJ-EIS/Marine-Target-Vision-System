@@ -27,6 +27,10 @@ class LifecycleTestConfig(Config):
     MSDC_LOW_OBS_REQUIRE_TRACK_PROXIMITY = False
 
 
+class OutputNmsConfig(LifecycleTestConfig):
+    MSDC_OUTPUT_NMS_ENABLE = True
+
+
 class CandidateOutputConfig(LifecycleTestConfig):
     MSDC_OUTPUT_CANDIDATES = True
 
@@ -471,7 +475,7 @@ def test_low_only_filter_keeps_non_overlapping_low_boxes(tmp_path):
 
 
 def test_lifecycle_tracker_output_nms_suppresses_overlapping_active_boxes(tmp_path):
-    tracker = MSDCLifecycleTracker(config=LifecycleTestConfig, debug_dir=tmp_path)
+    tracker = MSDCLifecycleTracker(config=OutputNmsConfig, debug_dir=tmp_path)
     tracker.tracks = [
         EvidenceTrack(
             gid=1,
@@ -533,7 +537,7 @@ def test_lifecycle_tracker_does_not_output_stale_active_without_recent_real_dete
 
 
 def test_lifecycle_tracker_output_nms_suppresses_contained_fragments(tmp_path):
-    tracker = MSDCLifecycleTracker(config=LifecycleTestConfig, debug_dir=tmp_path)
+    tracker = MSDCLifecycleTracker(config=OutputNmsConfig, debug_dir=tmp_path)
     tracker.tracks = [
         EvidenceTrack(
             gid=1,

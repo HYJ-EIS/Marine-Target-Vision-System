@@ -1,10 +1,22 @@
 import numpy as np
 import pytest
 
-from target_module.image_detect_module.config import MSDC_V3_CONFIG
+from target_module.image_detect_module.config import MSDC_V4_CONFIG
 from target_module.image_detect_module.utils.lifecycle_tracker import MSDCLifecycleTracker
 from target_module.image_detect_module.utils.msdc_types import TrackState
 from target_module.image_detect_module.utils.tracking_update import lifecycle_config
+
+
+def test_video_and_mot_default_to_the_formal_v4_profile(monkeypatch):
+    import sys
+    import video_main
+    from tools.evaluation import export_mot_results
+
+    monkeypatch.setattr(sys, "argv", ["export_mot_results.py", "--input", "sample.mp4"])
+    assert video_main._resolve_tracker_type("") == export_mot_results.parse_args().tracker == "msdc_v4"
+    for selector in ("msdc_v4", "msdc_elt"):
+        config = lifecycle_config(selector)
+        assert {key: getattr(config, key) for key in MSDC_V4_CONFIG} == MSDC_V4_CONFIG
 
 
 def box(x, width=10, score=0.95):
@@ -65,7 +77,7 @@ def test_competing_candidates_keep_separate_ids(tmp_path):
 
 
 def test_v4_three_hits_and_matched_low_update(tmp_path):
-    assert MSDC_V3_CONFIG["MSDC_CONFIRM_MIN_REAL_DET_HITS"] == 4
+    assert MSDC_V4_CONFIG["MSDC_CONFIRM_MIN_REAL_DET_HITS"] == 3
     tracker = MSDCLifecycleTracker(lifecycle_config("msdc_v4"), debug_dir=tmp_path)
     assert not step(tracker, 0, [box(10, width=2)])
     assert not step(tracker, 1, [box(10, width=2)])

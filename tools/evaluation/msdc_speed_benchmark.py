@@ -34,17 +34,16 @@ from target_module.image_detect_module.constants import (  # noqa: E402
     SPEED_FIELDS,
 )
 from tools.experiments.run_msdc_ablation import (  # noqa: E402
-    TRACKING_VARIANTS,
+    ABLATION_VARIANTS,
     FORMAL_MSDC_VARIANT,
-    FORMAL_V3_ENV,
 )
 
 
-def _coerce_formal_v3_value(key: str, value: str) -> bool | int | float | str:
+def _coerce_formal_v4_value(key: str, value: str) -> bool | int | float | str:
     from target_module.image_detect_module.config import Config
 
     if not key.startswith("MSDC_") or not hasattr(Config, key):
-        raise KeyError(f"Unsupported formal v3 speed config key: {key}")
+        raise KeyError(f"Unsupported formal v4 speed config key: {key}")
     current = getattr(Config, key)
     if isinstance(current, bool):
         return str(value).strip().lower() not in {"0", "false", "no", "off", ""}
@@ -54,21 +53,13 @@ def _coerce_formal_v3_value(key: str, value: str) -> bool | int | float | str:
         return float(value)
     if isinstance(current, str):
         return str(value)
-    raise KeyError(f"Unsupported formal v3 speed config key: {key}")
-
-
-FORMAL_V3_CONFIG_OVERRIDES = {
-    key: _coerce_formal_v3_value(key, value) for key, value in FORMAL_V3_ENV.items()
-}
-FORMAL_V3_CONFIG_OVERRIDES["MSDC_DEBUG_EVENTS"] = False
+    raise KeyError(f"Unsupported formal v4 speed config key: {key}")
 
 
 def _config_overrides_for_variant(variant: str) -> dict[str, bool | int | float | str]:
-    if variant not in TRACKING_VARIANTS:
+    if variant not in ABLATION_VARIANTS:
         raise ValueError(f"Unknown MS-DC variant: {variant}")
-    overrides = dict(FORMAL_V3_CONFIG_OVERRIDES)
-    for key, value in TRACKING_VARIANTS[variant].items():
-        overrides[key] = _coerce_formal_v3_value(key, value)
+    overrides = {key: _coerce_formal_v4_value(key, value) for key, value in ABLATION_VARIANTS[variant].items()}
     overrides["MSDC_DEBUG_EVENTS"] = False
     return overrides
 
@@ -88,7 +79,7 @@ def _parse_msdc_env_json(raw: str) -> dict[str, bool | int | float | str]:
         if not isinstance(key, str):
             raise ValueError("--msdc-env-json keys must be strings")
         try:
-            overrides[key] = _coerce_formal_v3_value(key, str(value))
+            overrides[key] = _coerce_formal_v4_value(key, str(value))
         except KeyError as exc:
             raise ValueError(str(exc)) from exc
     overrides["MSDC_DEBUG_EVENTS"] = False
@@ -516,7 +507,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--commit-hash", default="", help="Commit hash recorded in speed_results.csv")
     parser.add_argument("--frames", type=int, default=1000, help="Requested frame count")
     parser.add_argument("--trackers", nargs="+", choices=PAPER_TRACKER_CHOICES, default=list(PAPER_TRACKER_CHOICES))
-    parser.add_argument("--msdc-variant", choices=list(TRACKING_VARIANTS), default=FORMAL_MSDC_VARIANT)
+    parser.add_argument("--msdc-variant", choices=list(ABLATION_VARIANTS), default=FORMAL_MSDC_VARIANT)
     parser.add_argument(
         "--msdc-env-json",
         default="",

@@ -21,7 +21,7 @@ def arguments(tmp_path, **overrides):
         "input_video": tmp_path / "must_not_open.mp4",
         "detection_cache": tmp_path / "cache.jsonl",
         "output_root": tmp_path / "trackers",
-        "tracker_type": "msdc_elt", "variant": "msdc_v3", "seq_name": "synthetic",
+        "tracker_type": "msdc_elt", "variant": "paper_no_r", "seq_name": "synthetic",
         "file_type": "visible", "frame_rate": 25, "max_frames": 2,
         "frame_source": "cache_only", **overrides,
     }
@@ -30,7 +30,7 @@ def arguments(tmp_path, **overrides):
 @pytest.mark.parametrize("tracker", ["bytetrack", "official_botsort", "official_ocsort"])
 def test_cache_only_rejects_all_baselines_before_io(tmp_path, monkeypatch, tracker):
     monkeypatch.setattr(drb.cv2, "VideoCapture", lambda *_: pytest.fail("must not open pixels"))
-    with pytest.raises(ValueError, match="seventeen fixed"):
+    with pytest.raises(ValueError, match="pixel-independent"):
         drb.replay_tracker_from_cache(**arguments(tmp_path, tracker_type=tracker, variant=""))
     assert not (tmp_path / "trackers").exists()
 
@@ -41,9 +41,9 @@ def test_cache_only_requires_positive_explicit_n(tmp_path, length):
         drb.replay_tracker_from_cache(**arguments(tmp_path, max_frames=length))
 
 
-@pytest.mark.parametrize("variant", ["", "gated_hungarian", "no_output_nms", "made_up"])
-def test_cache_only_rejects_configuration_outside_fixed_seventeen(tmp_path, variant):
-    with pytest.raises(ValueError, match="seventeen fixed"):
+@pytest.mark.parametrize("variant", ["", "msdc_v4", "paper_no_a", "gated_hungarian", "output_nms_on", "made_up"])
+def test_cache_only_rejects_configuration_requiring_decoded_frames(tmp_path, variant):
+    with pytest.raises(ValueError, match="pixel-independent"):
         drb.replay_tracker_from_cache(**arguments(tmp_path, variant=variant))
 
 
@@ -62,8 +62,8 @@ def test_cache_only_requires_complete_ordered_unique_integer_frames(tmp_path, mo
 
 
 @pytest.mark.parametrize("variant", sorted(drb.CACHE_ONLY_MSDC_VARIANTS))
-def test_all_seventeen_keep_mot_and_five_logs_identical_without_pixel_access(tmp_path, monkeypatch, variant):
-    assert len(drb.CACHE_ONLY_MSDC_VARIANTS) == 17
+def test_pixel_independent_ablations_keep_mot_and_five_logs_identical_without_pixel_access(tmp_path, monkeypatch, variant):
+    assert drb.CACHE_ONLY_MSDC_VARIANTS == {"paper_no_r", "paper_count_e_no_r", "paper_no_r_s0", "paper_removed_only_s0"}
     length = 60
     box = {"x": 1000, "y": 2000, "w": 30, "h": 20, "confidence": 0.9, "class": "USV"}
     rows = [
@@ -132,7 +132,7 @@ def test_cli_preserves_decode_default_and_requires_explicit_cached_mode_scope():
         drb.parse_args(["--dataset-root", "unused", "--frame-source", "cache_only",
                         "--formal-frame-limit", "2", "--source-detection-cache-root", "main/detections"])
     args = drb.parse_args([
-        "--dataset-root", "unused", "--frame-source", "cache_only", "--trackers", "msdc_elt",
+        "--dataset-root", "unused", "--frame-source", "cache_only", "--trackers", "msdc_elt", "--variants", "paper_no_r",
         "--formal-frame-limit", "2", "--source-detection-cache-root", "main/detections",
     ])
     assert args.frame_source == "cache_only" and args.formal_frame_limit == 2

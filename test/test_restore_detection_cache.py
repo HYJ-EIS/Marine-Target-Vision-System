@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tools.evaluation.rerun_msdc_size5 import restore_cache
+from tools.evaluation.detection_replay_benchmark import restore_cache
 
 
 def test_restores_raw_input_not_filtered_or_output_boxes(tmp_path):

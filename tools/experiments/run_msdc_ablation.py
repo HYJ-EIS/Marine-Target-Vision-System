@@ -20,11 +20,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from target_module.image_detect_module.config import (  # noqa: E402
-    FORMAL_V3_ENV,
-    MSDC_V4_CONFIG,
-    msdc_config_to_env,
-)
+from target_module.image_detect_module.config import FORMAL_V4_ENV  # noqa: E402
 from target_module.image_detect_module.constants import (  # noqa: E402
     DATASET_EXPORT_TRACKER_CHOICES,
     FORMAL_MSDC_VARIANT,
@@ -32,33 +28,33 @@ from target_module.image_detect_module.constants import (  # noqa: E402
 
 
 ABLATION_VARIANTS = {
-    FORMAL_MSDC_VARIANT: dict(FORMAL_V3_ENV),
-    "gated_hungarian": {**FORMAL_V3_ENV, "MSDC_ASSOC_METHOD": "gated_hungarian"},
-    "no_direct_reacquire": {**FORMAL_V3_ENV, "MSDC_USE_REACQUIRE": "0"},
-    "hits_only_no_evidence": {**FORMAL_V3_ENV, "MSDC_EVIDENCE_MODE": "hits_only"},
-    "no_output_nms": {**FORMAL_V3_ENV, "MSDC_OUTPUT_NMS_ENABLE": "0"},
-    "no_output_real_det_age_gate": {**FORMAL_V3_ENV, "MSDC_OUTPUT_MAX_REAL_DET_AGE": "999999"},
+    FORMAL_MSDC_VARIANT: dict(FORMAL_V4_ENV),
+    "gated_hungarian": {**FORMAL_V4_ENV, "MSDC_ASSOC_METHOD": "gated_hungarian"},
+    "no_direct_reacquire": {**FORMAL_V4_ENV, "MSDC_USE_REACQUIRE": "0"},
+    "hits_only_no_evidence": {**FORMAL_V4_ENV, "MSDC_EVIDENCE_MODE": "hits_only"},
+    "output_nms_on": {**FORMAL_V4_ENV, "MSDC_OUTPUT_NMS_ENABLE": "1"},
+    "no_output_real_det_age_gate": {**FORMAL_V4_ENV, "MSDC_OUTPUT_MAX_REAL_DET_AGE": "999999"},
     "low_budget_off": {
-        **FORMAL_V3_ENV,
+        **FORMAL_V4_ENV,
         "MSDC_LOW_OBS_TOPK": "0",
         "MSDC_LOW_OBS_GLOBAL_TOPK": "0",
         "MSDC_LOW_OBS_MAX_PER_FRAME": "0",
     },
     "low_budget_topk16": {
-        **FORMAL_V3_ENV,
+        **FORMAL_V4_ENV,
         "MSDC_LOW_OBS_TOPK": "16",
         "MSDC_LOW_OBS_GLOBAL_TOPK": "16",
         "MSDC_LOW_OBS_MAX_PER_FRAME": "32",
     },
     "low_budget_topk64": {
-        **FORMAL_V3_ENV,
+        **FORMAL_V4_ENV,
         "MSDC_LOW_OBS_TOPK": "64",
         "MSDC_LOW_OBS_GLOBAL_TOPK": "64",
         "MSDC_LOW_OBS_MAX_PER_FRAME": "96",
     },
-    "removed_recovery_off": {**FORMAL_V3_ENV, "MSDC_REMOVED_RECOVERY_ENABLE": "0"},
+    "removed_recovery_off": {**FORMAL_V4_ENV, "MSDC_REMOVED_RECOVERY_ENABLE": "0"},
     "reacquire_every_frame_low_score": {
-        **FORMAL_V3_ENV,
+        **FORMAL_V4_ENV,
         "MSDC_REACQUIRE_INTERVAL": "1",
         "MSDC_REACQUIRE_SCORE": "1.0",
     },
@@ -69,21 +65,21 @@ ABLATION_VARIANTS = {
 PAPER_VARIANT_OVERRIDES = {
     "paper_no_a": {"MSDC_ASSOC_USE_CENTER_GATE": "0"},
     "paper_count_e": {"MSDC_CANDIDATE_CONFIRM_MODE": "count"},
-    "paper_no_r": {"MSDC_USE_REACQUIRE": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0"},
+    "paper_no_r": {"MSDC_USE_REACQUIRE": "0", "MSDC_PREID_LOST_ONLY": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0"},
     "paper_count_e_no_r": {
         "MSDC_CANDIDATE_CONFIRM_MODE": "count",
-        "MSDC_USE_REACQUIRE": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0",
+        "MSDC_USE_REACQUIRE": "0", "MSDC_PREID_LOST_ONLY": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0",
     },
     "paper_full_s0": {"MSDC_LOST_SPAWN_SUPPRESS_ENABLE": "0"},
     "paper_no_r_s0": {
-        "MSDC_USE_REACQUIRE": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0",
+        "MSDC_USE_REACQUIRE": "0", "MSDC_PREID_LOST_ONLY": "0", "MSDC_REMOVED_RECOVERY_ENABLE": "0",
         "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": "0",
     },
     "paper_lost_only_s0": {
         "MSDC_REMOVED_RECOVERY_ENABLE": "0", "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": "0",
     },
     "paper_removed_only_s0": {
-        "MSDC_USE_REACQUIRE": "0", "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": "0",
+        "MSDC_USE_REACQUIRE": "0", "MSDC_PREID_LOST_ONLY": "0", "MSDC_LOST_SPAWN_SUPPRESS_ENABLE": "0",
     },
     **{f"paper_assoc_d{distance}": {"MSDC_ASSOC_CENTER_DIST": str(distance)}
        for distance in (40, 60, 100, 120)},
@@ -91,15 +87,10 @@ PAPER_VARIANT_OVERRIDES = {
        for label, value in ((15, 1.5), (20, 2.0), (30, 3.0), (35, 3.5))},
 }
 ABLATION_VARIANTS.update({
-    name: {**FORMAL_V3_ENV, **overrides}
+    name: {**FORMAL_V4_ENV, **overrides}
     for name, overrides in PAPER_VARIANT_OVERRIDES.items()
 })
-
-# Keep the frozen v3 ablation matrix independent of selectable tracker versions.
-TRACKING_VARIANTS = {
-    **ABLATION_VARIANTS,
-    "msdc_v4": msdc_config_to_env(MSDC_V4_CONFIG),
-}
+TRACKING_VARIANTS = ABLATION_VARIANTS
 
 
 def _quote_command(argv: list[str]) -> str:

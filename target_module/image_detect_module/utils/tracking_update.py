@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from target_module.image_detect_module.config import Config, MSDC_V4_CONFIG
+from target_module.image_detect_module.config import Config, build_msdc_v4_config
 from target_module.image_detect_module.utils.msdc_detection import run_msdc_low_threshold_detection
 
 
@@ -14,7 +14,7 @@ def is_msdc_tracker(tracker_type: str | None) -> bool:
 
 def lifecycle_config(tracker_type):
     if tracker_type == "msdc_v4":
-        return SimpleNamespace(**MSDC_V4_CONFIG, CLASSES=Config.CLASSES)
+        return SimpleNamespace(**build_msdc_v4_config(Config), CLASSES=Config.CLASSES)
     return Config
 
 

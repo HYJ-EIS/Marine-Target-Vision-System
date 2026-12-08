@@ -1,4 +1,4 @@
-"""Build MS-DC-ELT v3 hyperparameter sensitivity variant rows."""
+"""Build MS-DC-ELT v4 hyperparameter sensitivity variant rows."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from target_module.image_detect_module.constants import FORMAL_MSDC_VARIANT  # noqa: E402
-from tools.experiments.run_msdc_ablation import FORMAL_V3_ENV  # noqa: E402
+from tools.experiments.run_msdc_ablation import FORMAL_V4_ENV  # noqa: E402
 
 
 SENSITIVITY_POINTS = {
@@ -41,7 +41,7 @@ def build_sensitivity_variants() -> list[dict[str, str]]:
     ]
     for parameter, values in SENSITIVITY_POINTS.items():
         for value in values:
-            env = dict(FORMAL_V3_ENV)
+            env = dict(FORMAL_V4_ENV)
             env[parameter] = value
             rows.append(
                 {
@@ -65,7 +65,7 @@ def write_sensitivity_matrix(output_path: str | Path) -> Path:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Write MS-DC-ELT v3 sensitivity matrix")
+    parser = argparse.ArgumentParser(description="Write MS-DC-ELT v4 sensitivity matrix")
     parser.add_argument("--output", type=Path, required=True, help="Output CSV path")
     return parser.parse_args(argv)
 

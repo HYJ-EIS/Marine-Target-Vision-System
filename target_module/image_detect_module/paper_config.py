@@ -12,7 +12,13 @@ from pathlib import Path
 def load_paper_spec(spec_path):
     """Read the spec and omit retired fields from the effective Full and overrides."""
     spec = json.loads(Path(spec_path).expanduser().read_text(encoding="utf-8-sig"))
-    profiles = [spec.get("frozen_parameters", {}).get("full_profile", {})]
+    full = spec.get("frozen_parameters", {}).get("full_profile")
+    if full is not None and (
+        full.get("MSDC_PREID_LOST_ONLY") is not True
+        or any(row["name"] == "msdc_v3" for row in spec.get("variants", []))
+    ):
+        raise ValueError("This frozen Full is not MSDC V4. Use a V4 experiment specification.")
+    profiles = [full] if full is not None else []
     profiles.extend(row["overrides"] for row in spec.get("variants", []))
     for fields in profiles:
         if fields.pop("MSDC_PENDING_RECOVERY_ENABLE", False) is not False:

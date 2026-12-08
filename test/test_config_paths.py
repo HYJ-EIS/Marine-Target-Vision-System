@@ -15,7 +15,7 @@ def test_default_onnx_model_paths_exist_on_current_platform():
 
 
 def test_msdc_defaults_for_debug_and_low_observations():
-    assert Config.MSDC_DEBUG_EVENTS is False
+    assert Config.MSDC_DEBUG_EVENTS is True
     assert Config.MSDC_LOW_OBS_TOPK == 32
     assert Config.MSDC_LOW_OBS_MIN_CONF == 0.25
 
@@ -40,7 +40,7 @@ def test_msdc_tuning_knobs_are_environment_backed(monkeypatch):
                 clean_env.delenv(name, raising=False)
 
             with monkeypatch.context() as override_env:
-                override_env.setenv("MSDC_CONFIRM_MIN_HITS", "3")
+                override_env.setenv("MSDC_CONFIRM_MIN_HITS", "5")
                 override_env.setenv("MSDC_CONFIRM_SCORE", "2.0")
                 override_env.setenv("MSDC_CANDIDATE_MAX_AGE", "8")
                 override_env.setenv("MSDC_REACQUIRE_INTERVAL", "1")
@@ -49,7 +49,7 @@ def test_msdc_tuning_knobs_are_environment_backed(monkeypatch):
                 override_env.setenv("MSDC_REACQUIRE_CENTER_DIST", "240")
 
                 reloaded = importlib.reload(config_module)
-                assert reloaded.Config.MSDC_CONFIRM_MIN_HITS == 3
+                assert reloaded.Config.MSDC_CONFIRM_MIN_HITS == 5
                 assert reloaded.Config.MSDC_CONFIRM_SCORE == 2.0
                 assert reloaded.Config.MSDC_CANDIDATE_MAX_AGE == 8
                 assert reloaded.Config.MSDC_REACQUIRE_INTERVAL == 1
@@ -58,7 +58,7 @@ def test_msdc_tuning_knobs_are_environment_backed(monkeypatch):
                 assert reloaded.Config.MSDC_REACQUIRE_CENTER_DIST == 240.0
 
             reloaded = importlib.reload(config_module)
-            assert reloaded.Config.MSDC_CONFIRM_MIN_HITS == 4
+            assert reloaded.Config.MSDC_CONFIRM_MIN_HITS == 3
             assert reloaded.Config.MSDC_CONFIRM_SCORE == 2.5
             assert reloaded.Config.MSDC_CANDIDATE_MAX_AGE == 5
             assert reloaded.Config.MSDC_REACQUIRE_INTERVAL == 1

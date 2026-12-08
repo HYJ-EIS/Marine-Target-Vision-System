@@ -38,7 +38,7 @@
 - 输出前做轻量 NMS/碎片去重：[lifecycle_tracker.py](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/lifecycle_tracker.py:285)
 
 **当前默认配置**
-主要在 [config.py](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/config.py:113)。当前 formal v3 方向是：
+主要在 [config.py](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/config.py:113)。当前 formal v4 方向是：
 - low det 开
 - shared high/low 开
 - low observation `topK=32`、`min_conf=0.25`

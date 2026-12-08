@@ -5,7 +5,7 @@
   1. RTSP 流（默认）
   2. 本地 MP4 文件（通过 VIDEO_FILE 配置或 --input 参数）
 
-支持多种追踪算法（通过 Config.TRACKER_TYPE 或 --tracker 参数）：
+支持多种追踪算法（通过 Config.VIDEO_TRACKER_TYPE 或 --tracker 参数）：
   - bytetrack: 两阶段 IoU 匹配
   - official_ocsort / official_botsort: vendored 官方源码适配层
   - msdc_elt: MS-DC-ELT 生命周期跟踪器
@@ -71,7 +71,7 @@ def parse_args():
 
 
 def _resolve_tracker_type(tracker_arg: str) -> str:
-    return tracker_arg if tracker_arg else Config.TRACKER_TYPE
+    return tracker_arg if tracker_arg else Config.VIDEO_TRACKER_TYPE
 
 
 def _safe_run_name(input_path: str) -> str:

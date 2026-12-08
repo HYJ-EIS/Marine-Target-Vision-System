@@ -100,12 +100,12 @@ def _make_valid_run(root):
     )
     _write_csv(
         root / "sensitivity/sensitivity_full/sensitivity_matrix.csv",
-        [{"variant": "msdc_v3", "MOTA": "80"}],
+        [{"variant": "msdc_v4", "MOTA": "80"}],
         ["variant", "MOTA"],
     )
     _write_csv(
         root / "sensitivity/sensitivity_metrics/eval/motchallenge_summary.csv",
-        [{"tracker": "msdc_v3", "MOTA": "80"}],
+        [{"tracker": "msdc_v4", "MOTA": "80"}],
         ["tracker", "MOTA"],
     )
     effective_config_dir = root / "main/main_full/effective_config"

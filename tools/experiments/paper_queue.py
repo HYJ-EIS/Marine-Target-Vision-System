@@ -279,6 +279,9 @@ def run_job(args, execute=None):
         marker.unlink()
     try:
         spec = load_paper_spec(spec_path)
+        main_metadata = root / "main/run_metadata.json"
+        if args.stage != "main" and main_metadata.is_file() and read_json(main_metadata).get("msdc_variant") != "msdc_v4":
+            raise ValueError("This main run used a different MSDC profile. Use a new run directory for V4.")
         write_json(root / "queue/job_configs" / f"{args.job_id}.json", {
             "job_id": args.job_id, "stage": args.stage, "sequence": args.sequence,
             "spec": str(spec_path), "frozen_parameters": spec.get("frozen_parameters"),
@@ -291,7 +294,7 @@ def run_job(args, execute=None):
             if (root / "main").exists():
                 raise RuntimeError("Preserved partial main exists; perform targeted resume/repair before requeue, do not restart main blindly")
             run(["tools/evaluation/run_unified_comparison.py", "--dataset-root", root / "inputs",
-                 "--run-root", root / "main", "--msdc-variant", "msdc_v3"])
+                 "--run-root", root / "main", "--msdc-variant", "msdc_v4"])
             inventory = read_json(root / "main/inventory.json")
             if {r["sequence"] for r in inventory} != {r["sequence"] for r in spec["sequences"]}:
                 raise ValueError("Main inventory must contain exactly nine specified sequences")
@@ -300,8 +303,8 @@ def run_job(args, execute=None):
                 cache = root / "main/detections" / f"{seq}_high_low_detections.jsonl"
                 frame_lines(cache, length, "frame_id")
                 timing_check(cache.with_suffix(".timing.json"), length)
-                for tracker in ("msdc_v3_replay", *BASELINES):
-                    artifacts.append(validate_result(root, "main", tracker, seq, length, tracker == "msdc_v3_replay"))
+                for tracker in ("msdc_v4_replay", *BASELINES):
+                    artifacts.append(validate_result(root, "main", tracker, seq, length, tracker == "msdc_v4_replay"))
             validate_protocol(root / "main/eval")
             (root / "sequence_frames.tsv").write_text("".join(
                 f'{r["sequence"]}\t{r["frames"]}\n' for r in inventory), encoding="utf-8")
@@ -326,7 +329,7 @@ def run_job(args, execute=None):
                      "--output-root", root, "--run-id", batch, "--trackers", "msdc_elt", "--variants", *needed,
                      "--formal-frame-limit", str(length), "--file-type", "visible", "--baseline-input", "all",
                      "--source-detection-cache-root", root / "main/detections", "--render",
-                     "--frame-source", "cache_only",
+                     "--frame-source", "decode",
                      "--render-class-source", "cache", "--progress-interval", "500"])
             for variant in variants:
                 artifacts.append(validate_result(root, batch, variant + "_replay", args.sequence, length))

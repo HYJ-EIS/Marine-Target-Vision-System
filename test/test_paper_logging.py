@@ -74,7 +74,7 @@ def test_lifecycle_keeps_deleted_and_nms_objects_beyond_debug_limits(tmp_path):
             return live, []
 
     tracker.evidence_updater = Updater()
-    tracker.enable_paper_logging(tmp_path, "seq", "msdc_v3")
+    tracker.enable_paper_logging(tmp_path, "seq", "msdc_v4")
     output = tracker.update(np.zeros((32, 32, 3), np.uint8), 0, "visible", [], [])
     tracker.close_paper_logging()
     outputs = rows(tmp_path / "outputs.jsonl")[0]["records"]
@@ -95,17 +95,17 @@ def test_lifecycle_keeps_deleted_and_nms_objects_beyond_debug_limits(tmp_path):
 
 def test_lifecycle_records_empty_frame_and_preserves_normal_output(tmp_path):
     tracker = MSDCLifecycleTracker(config=LoggingConfig)
-    tracker.enable_paper_logging(tmp_path, "empty", "msdc_v3")
+    tracker.enable_paper_logging(tmp_path, "empty", "msdc_v4")
     assert tracker.update(np.zeros((16, 16, 3), np.uint8), 0, "visible", [], []) == []
     tracker.close_paper_logging()
     for kind in PAPER_LOG_KINDS:
         assert rows(tmp_path / f"{kind}.jsonl") == [
-            {"seq": "empty", "method": "msdc_v3", "frame": 1, "records": []}]
+            {"seq": "empty", "method": "msdc_v4", "frame": 1, "records": []}]
 
 
 def test_logging_does_not_change_decisions_or_actual_classes(tmp_path):
     first, second = MSDCLifecycleTracker(config=LoggingConfig), MSDCLifecycleTracker(config=LoggingConfig)
-    second.enable_paper_logging(tmp_path, "classes", "msdc_v3")
+    second.enable_paper_logging(tmp_path, "classes", "msdc_v4")
     frame = np.zeros((64, 64, 3), np.uint8)
     box = {"x": 10, "y": 10, "w": 10, "h": 10, "confidence": .9, "class": "UAV"}
     for idx in range(6):
@@ -146,7 +146,7 @@ def test_synthetic_video_replay_exports_complete_paper_streams(tmp_path):
     write_detection_cache(cache, [{"frame_id": i, "high_boxes": [box], "low_boxes": [box]}
                                   for i in range(1, 7)])
     mot = replay_tracker_from_cache(input_video=video, detection_cache=cache,
-        output_root=tmp_path / "trackers", tracker_type="msdc_elt", variant="msdc_v3",
+        output_root=tmp_path / "trackers", tracker_type="msdc_elt", variant="msdc_v4",
         seq_name="synthetic", file_type="visible", frame_rate=25, max_frames=6,
         baseline_input="all")
     logs = mot.parent.parent / "paper_logs" / "synthetic"
