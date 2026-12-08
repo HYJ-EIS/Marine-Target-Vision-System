@@ -43,7 +43,9 @@ def test_retired_fields_are_omitted_from_frozen_and_builtin_profiles(tmp_path):
 
     retired = {
         "MSDC_DEBUG_LOW_DET": False, "MSDC_DEBUG_LOW_DET_OUTPUT_DIR": "/old/debug",
-        "MSDC_ENABLE": False,
+        "MSDC_ENABLE": False, "MSDC_PENDING_RECOVERY_ENABLE": False,
+        "MSDC_PENDING_RECOVERY_FRAMES": 2, "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH": True,
+        "MSDC_PENDING_RECOVERY_MAX_LOST_AGE": 40, "MSDC_PENDING_RECOVERY_REMOVED_GUARD_FRAMES": 80,
     }
     spec, config, path = _inputs(tmp_path)
     legacy = copy.deepcopy(spec)
@@ -57,6 +59,18 @@ def test_retired_fields_are_omitted_from_frozen_and_builtin_profiles(tmp_path):
     for fields in (vars(Config), MSDC_V3_CONFIG, FORMAL_V3_ENV, env, vars(config)):
         assert retired.keys().isdisjoint(fields)
     assert json.loads(path.read_text(encoding="utf-8")) == legacy
+
+
+@pytest.mark.parametrize("in_variant", [False, True])
+def test_enabled_retired_recovery_requires_historical_tracker(tmp_path, in_variant):
+    spec, config, path = _inputs(tmp_path)
+    before = vars(config).copy()
+    fields = spec["variants"][0]["overrides"] if in_variant else spec["frozen_parameters"]["full_profile"]
+    fields["MSDC_PENDING_RECOVERY_ENABLE"] = True
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    with pytest.raises(ValueError, match="historical tracker"):
+        apply_frozen_paper_config(config, {}, {}, path)
+    assert vars(config) == before
 
 
 @pytest.mark.parametrize("bad", ["unknown", "type", "class_order", "variant_key"])

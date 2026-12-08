@@ -68,7 +68,6 @@ def test_paper_registry_changes_only_the_prescribed_fields(name, delta):
     resolved = {key: decoded(entry[key], value) for key, value in MSDC_V3_CONFIG.items()}
     assert resolved == {**MSDC_V3_CONFIG, **delta}
     assert resolved["MSDC_EVIDENCE_MODE"] == "score"
-    assert resolved["MSDC_PENDING_RECOVERY_ENABLE"] is False
 
 
 def test_a_removes_distance_admission_but_keeps_ranking(monkeypatch):
@@ -112,19 +111,19 @@ def test_count_four_low_detections_preserves_true_score_updates():
 def test_confirmation_requires_both_four_hits_and_current_detection(mode, hits, real_hits, matched):
     updater = EvidenceStateUpdater(config(MSDC_CANDIDATE_CONFIRM_MODE=mode))
     candidate = track(hits=hits, real_det_hits=real_hits)
-    updater._transition_track(candidate, 3, matched, 1.0, [candidate])
+    updater._transition_track(candidate, 3, matched, 1.0)
     assert candidate.state != TrackState.ACTIVE
 
 
 def test_candidate_theta_is_local_and_strict():
     updater = EvidenceStateUpdater(config(MSDC_CANDIDATE_CONFIRM_SCORE=1.5))
     candidate = track(evidence_score=2.0)
-    updater._transition_track(candidate, 3, True, 1.0, [candidate])
+    updater._transition_track(candidate, 3, True, 1.0)
     assert candidate.state == TrackState.ACTIVE
     assert assign_state(2.0, 1.0, 0.0, 0, updater.config) == TrackState.CANDIDATE
     full_candidate = track(evidence_score=2.5)
     full = EvidenceStateUpdater(config())
-    full._transition_track(full_candidate, 3, True, 1.0, [full_candidate])
+    full._transition_track(full_candidate, 3, True, 1.0)
     assert full_candidate.state == TrackState.CANDIDATE
 
 
@@ -143,10 +142,10 @@ def test_count_cancels_candidate_score_pruning_only():
 def test_count_keeps_age_limit_and_confirmation_before_age_pruning():
     updater = EvidenceStateUpdater(config(MSDC_CANDIDATE_CONFIRM_MODE="count"))
     ready = track(age=6, evidence_score=0.0, source_history=["low_det"])
-    updater._transition_track(ready, 3, True, 0.4, [ready])
+    updater._transition_track(ready, 3, True, 0.4)
     assert ready.state == TrackState.ACTIVE
     not_ready = track(gid=2, age=6, hits=3, real_det_hits=3)
-    updater._transition_track(not_ready, 3, True, 0.4, [not_ready])
+    updater._transition_track(not_ready, 3, True, 0.4)
     assert not_ready.state == TrackState.REMOVED
 
 

@@ -544,7 +544,6 @@ def test_formal_v3_ablation_variants_are_available():
     assert float(formal_env["MSDC_REMOVED_RECOVERY_MIN_IOU"]) == 0.20
     assert formal_env["MSDC_REACQUIRE_INTERVAL"] == "1"
     assert formal_env["MSDC_REACQUIRE_SCORE"] == "0.8"
-    assert formal_env["MSDC_PENDING_RECOVERY_ENABLE"] == "0"
 
     recovery_off_env = _variant_env("removed_recovery_off")
     assert recovery_off_env["MSDC_REMOVED_GUARD_IOU_THRESH"] == "0.3"

@@ -208,7 +208,6 @@ def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
 
     assert by_variant["msdc_v3"]["MSDC_REACQUIRE_INTERVAL"] == "1"
     assert by_variant["msdc_v3"]["MSDC_REACQUIRE_SCORE"] == "0.8"
-    assert by_variant["msdc_v3"]["MSDC_PENDING_RECOVERY_ENABLE"] == "0"
     assert by_variant["hits_only_no_evidence"]["MSDC_EVIDENCE_MODE"] == "hits_only"
     assert by_variant["no_output_nms"]["MSDC_OUTPUT_NMS_ENABLE"] == "0"
     assert by_variant["low_budget_topk16"]["MSDC_LOW_OBS_TOPK"] == "16"

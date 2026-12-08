@@ -111,7 +111,6 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
         "MSDC_LOW_OBS_TRACK_PROXIMITY_IOU",
         "MSDC_LOW_OBS_MOTION_GATE_CENTER_DIST",
         "MSDC_LOW_OBS_MOTION_GATE_IOU",
-        "MSDC_PENDING_RECOVERY_FRAMES",
     ]
 
     try:
@@ -132,7 +131,6 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
             override_env.setenv("MSDC_LOW_OBS_TRACK_PROXIMITY_IOU", "0.07")
             override_env.setenv("MSDC_LOW_OBS_MOTION_GATE_CENTER_DIST", "99")
             override_env.setenv("MSDC_LOW_OBS_MOTION_GATE_IOU", "0.08")
-            override_env.setenv("MSDC_PENDING_RECOVERY_FRAMES", "3")
 
             reloaded = importlib.reload(config_module)
             assert reloaded.Config.MSDC_LOST_MAX_AGE == 33
@@ -150,10 +148,5 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
             assert reloaded.Config.MSDC_LOW_OBS_TRACK_PROXIMITY_IOU == 0.07
             assert reloaded.Config.MSDC_LOW_OBS_MOTION_GATE_CENTER_DIST == 99.0
             assert reloaded.Config.MSDC_LOW_OBS_MOTION_GATE_IOU == 0.08
-            assert reloaded.Config.MSDC_PENDING_RECOVERY_FRAMES == 3
-
-            override_env.delenv("MSDC_PENDING_RECOVERY_FRAMES", raising=False)
-            reloaded = importlib.reload(config_module)
-            assert reloaded.Config.MSDC_PENDING_RECOVERY_FRAMES == 1
     finally:
         importlib.reload(config_module)

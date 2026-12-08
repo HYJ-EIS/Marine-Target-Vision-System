@@ -150,7 +150,6 @@ class EvidenceTrack:
     last_real_det_box: Any = None
     source_history: list[str] = field(default_factory=list)
     retired_signature: Any = None
-    pending_recovery: dict = field(default_factory=dict)
     class_id: int = -1
     class_name: str = "unknown"
 
@@ -226,7 +225,6 @@ def track_to_dict(track: EvidenceTrack) -> dict:
         "last_real_det_box": None if track.last_real_det_box is None else _box_list(track.last_real_det_box),
         "source_history": [str(source) for source in track.source_history],
         "retired_signature": _json_safe(track.retired_signature),
-        "pending_recovery": _json_safe(track.pending_recovery),
         "class_id": int(track.class_id),
         "class_name": str(track.class_name),
     }

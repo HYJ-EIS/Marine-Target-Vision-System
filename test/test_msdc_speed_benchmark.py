@@ -202,7 +202,6 @@ def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, mon
                 "min_conf": Config.MSDC_LOW_OBS_MIN_CONF,
                 "interval": Config.MSDC_REACQUIRE_INTERVAL,
                 "score": Config.MSDC_REACQUIRE_SCORE,
-                "pending": Config.MSDC_PENDING_RECOVERY_ENABLE,
             }
         )
         return {
@@ -248,7 +247,6 @@ def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, mon
     monkeypatch.setattr(Config, "MSDC_LOW_OBS_MIN_CONF", 0.0, raising=False)
     monkeypatch.setattr(Config, "MSDC_REACQUIRE_INTERVAL", 5, raising=False)
     monkeypatch.setattr(Config, "MSDC_REACQUIRE_SCORE", 1.5, raising=False)
-    monkeypatch.setattr(Config, "MSDC_PENDING_RECOVERY_ENABLE", True, raising=False)
 
     args = argparse.Namespace(
         output_root=str(tmp_path / "out"),
@@ -267,7 +265,6 @@ def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, mon
             "min_conf": 0.25,
             "interval": 1,
             "score": 0.8,
-            "pending": False,
         }
     ]
     assert Config.MSDC_DEBUG_EVENTS is True
@@ -275,7 +272,6 @@ def test_run_speed_benchmark_applies_and_restores_formal_v3_config(tmp_path, mon
     assert Config.MSDC_LOW_OBS_MIN_CONF == 0.0
     assert Config.MSDC_REACQUIRE_INTERVAL == 5
     assert Config.MSDC_REACQUIRE_SCORE == 1.5
-    assert Config.MSDC_PENDING_RECOVERY_ENABLE is True
 
 
 def test_run_speed_benchmark_applies_selected_msdc_variant(tmp_path, monkeypatch):

@@ -201,7 +201,7 @@ def test_stats_marker_written_only_after_both_commands_and_validation(tmp_path, 
     spec = tmp_path / "spec.json"
     spec.write_text(json.dumps({
         "frozen_parameters": {"full_profile": {"MSDC_DEBUG_LOW_DET": False, "MSDC_USE_REACQUIRE": True}},
-        "variants": [{"name": "Full", "overrides": {"MSDC_ENABLE": False}}],
+        "variants": [{"name": "Full", "overrides": {"MSDC_PENDING_RECOVERY_ENABLE": False}}],
     }))
     calls = []
     monkeypatch.setattr(pq, "validate_protocol", lambda _: calls.append("protocol"))

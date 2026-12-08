@@ -15,8 +15,15 @@ def load_paper_spec(spec_path):
     profiles = [spec.get("frozen_parameters", {}).get("full_profile", {})]
     profiles.extend(row["overrides"] for row in spec.get("variants", []))
     for fields in profiles:
+        if fields.pop("MSDC_PENDING_RECOVERY_ENABLE", False) is not False:
+            raise ValueError(
+                "Only a disabled MSDC_PENDING_RECOVERY_ENABLE can be migrated. "
+                "Use the historical tracker to reproduce experiments that enabled it."
+            )
         for key in (
             "MSDC_DEBUG_LOW_DET", "MSDC_DEBUG_LOW_DET_OUTPUT_DIR", "MSDC_ENABLE",
+            "MSDC_PENDING_RECOVERY_FRAMES", "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH",
+            "MSDC_PENDING_RECOVERY_MAX_LOST_AGE", "MSDC_PENDING_RECOVERY_REMOVED_GUARD_FRAMES",
         ):
             fields.pop(key, None)
     return spec

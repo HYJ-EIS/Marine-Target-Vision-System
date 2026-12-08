@@ -142,7 +142,7 @@ MS-DC-ELT 主要文件：
 | `utils/evidence_state.py` | evidence score、candidate 确认和轨迹状态更新 |
 | `utils/msdc_types.py` | MS-DC 内部数据结构 |
 
-新轨迹统一进入 `CANDIDATE`。未匹配的低分观测达到 `MSDC_LOW_SPAWN_MIN_CONF` 后可以生成普通候选。V3 默认要求候选的观测历史包含高分检测才可确认。低分观测也用于已有轨迹的关联与重获，仍受 low observation Top-K 预算约束。
+新轨迹统一进入 `CANDIDATE`。未匹配的低分观测达到 `MSDC_LOW_SPAWN_MIN_CONF` 后可以生成普通候选。V3 默认要求候选的观测历史包含高分检测才可确认。普通候选在满足确认条件的当帧转为 `ACTIVE` 并取得新的公开 ID。已有 Lost 轨迹重获或 Removed 轨迹通过 ID 恢复检查时沿用原公开 ID。低分观测也用于已有轨迹的关联与重获，仍受 low observation Top-K 预算约束。
 
 正式 v3 的参数统一在 `target_module/image_detect_module/config.py` 修改（2026-10-12 迁移）：
 
@@ -417,7 +417,7 @@ GT 存在 labels.txt 时，其顺序必须与 Config.CLASSES 完全相同；GT �
 
 `PAPER_EXPERIMENT_SPEC`指向配置JSON，导入跟踪器前实际加载Full、检测器与基线固定值，回放再应用指定变体的差异。新增中心距准入、候选确认模式、候选专用θ、独立Lost邻域新生抑制四字段，16个paper变体注册在`run_msdc_ablation.py`。计数式−E保留四命中和当前命中，取消候选分数门限、分数剪枝及高分历史，保留共享分数递推。实验模式只初始化可见光模型。
 
-载入旧版论文配置时，`full_profile` 和变体覆盖项会移除旧调试键和旧总开关。队列按清理后的值记录作业配置。
+载入旧版论文配置时，`full_profile` 和变体覆盖项会移除旧调试键、旧总开关及已停用的候选延迟确认参数。队列按清理后的值记录作业配置。曾启用延迟确认的实验需要使用对应的历史代码复现。
 
 完整日志位于`trackers/<method>/paper_logs/<sequence>/`，五类JSONL每类每帧写`{seq,method,frame,records}`，包含空帧、删除前状态和NMS过滤，不受原摘要上限影响。日志成本归write_export并从tracker扣除。基线实际构造参数保存于`paper_metadata/<sequence>.json`。
 

@@ -437,11 +437,6 @@ guard_frames <= 0:
 
 or
 
-removed_signature.skip_removed_guard == True:
-  remove from list
-
-or
-
 frame_idx - removed_frame_idx > MSDC_REMOVED_GUARD_FRAMES:
   remove from list
 ```
