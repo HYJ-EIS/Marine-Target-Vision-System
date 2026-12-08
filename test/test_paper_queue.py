@@ -199,7 +199,10 @@ def test_real_cpu_runner_persists_exit_and_marker_without_gpu_task(tmp_path):
 
 def test_stats_marker_written_only_after_both_commands_and_validation(tmp_path, monkeypatch):
     spec = tmp_path / "spec.json"
-    spec.write_text("{}")
+    spec.write_text(json.dumps({
+        "frozen_parameters": {"full_profile": {"MSDC_DEBUG_LOW_DET": False, "MSDC_USE_REACQUIRE": True}},
+        "variants": [{"name": "Full", "overrides": {"MSDC_ENABLE": False}}],
+    }))
     calls = []
     monkeypatch.setattr(pq, "validate_protocol", lambda _: calls.append("protocol"))
     monkeypatch.setattr(pq, "validate_statistics", lambda *_: calls.append("validated") or {"rows": 108})
@@ -209,6 +212,9 @@ def test_stats_marker_written_only_after_both_commands_and_validation(tmp_path, 
     assert len([item for item in calls if isinstance(item, list)]) == 3
     assert calls[-1] == "cases_validated"
     assert json.loads(marker.read_text())["status"] == "completed"
+    job = json.loads((tmp_path / "queue/job_configs/core_stats.json").read_text())
+    assert job["frozen_parameters"]["full_profile"] == {"MSDC_USE_REACQUIRE": True}
+    assert job["variants"] == [{"name": "Full", "overrides": {}}]
 
 
 def write_complete_result(run, batch, tracker, seq, length, last_output):

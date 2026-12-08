@@ -417,6 +417,8 @@ GT 存在 labels.txt 时，其顺序必须与 Config.CLASSES 完全相同；GT �
 
 `PAPER_EXPERIMENT_SPEC`指向配置JSON，导入跟踪器前实际加载Full、检测器与基线固定值，回放再应用指定变体的差异。新增中心距准入、候选确认模式、候选专用θ、独立Lost邻域新生抑制四字段，16个paper变体注册在`run_msdc_ablation.py`。计数式−E保留四命中和当前命中，取消候选分数门限、分数剪枝及高分历史，保留共享分数递推。实验模式只初始化可见光模型。
 
+载入旧版论文配置时，`full_profile` 和变体覆盖项会移除旧调试键和旧总开关。队列按清理后的值记录作业配置。
+
 完整日志位于`trackers/<method>/paper_logs/<sequence>/`，五类JSONL每类每帧写`{seq,method,frame,records}`，包含空帧、删除前状态和NMS过滤，不受原摘要上限影响。日志成本归write_export并从tracker扣除。基线实际构造参数保存于`paper_metadata/<sequence>.json`。
 
 统计入口为`tools/evaluation/export_paper_statistics.py --run-root RUN --spec SPEC --phase core|all`，使用WSL的`/home/hyj/anaconda3/bin/conda run --no-capture-output -n ship_detect python -B`执行。输出位于`RUN/paper_statistics`，含标准与宏平均、主表、消融、S0、交互、确认／恢复、额外ID、重复输出、bootstrap和参数曲线。GT级首次公开与首次正确公开都要求当帧同类CLEAR支持；R中的b(p)仍为公开ID全序列首次实际输出。H40仅限制窗口成功和惩罚延迟，绝对首次时刻保留全生命期值；GT缺段与截尾单列。

@@ -14,6 +14,11 @@ import sys
 import traceback
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from target_module.image_detect_module.paper_config import load_paper_spec
+
 CONDA = "/home/hyj/anaconda3/bin/conda"
 STAGES = ("read_decode", "low_detection", "high_split", "tracker", "render", "write_export")
 LOGS = ("observations", "associations", "states", "events", "outputs")
@@ -36,7 +41,7 @@ def marker_path(run_root, job_id):
 
 def build_manifest(run_root, spec_path, repo=REPO):
     run_root, spec_path, repo = Path(run_root).resolve(), Path(spec_path).resolve(), Path(repo).resolve()
-    spec = read_json(spec_path)
+    spec = load_paper_spec(spec_path)
     assert len(spec["sequences"]) == 9 and len(spec["core_variants"]) == len(spec["sensitivity_variants"]) == 8
     phases = []
     for stage, dependency in (("main", []), ("core", ["main"]), ("core_stats", ["core"]),
@@ -256,19 +261,12 @@ def validate_cases(run_root):
 
 def run_job(args, execute=None):
     root, spec_path = Path(args.run_root).resolve(), Path(args.spec).resolve()
-    spec = read_json(spec_path)
     env = dict(os.environ, PAPER_EXPERIMENT_SPEC=str(spec_path))
     if getattr(args, "ffmpeg_executable", None):
         encoder = Path(args.ffmpeg_executable).resolve()
         env["PAPER_FFMPEG_EXECUTABLE"] = str(encoder)
     commands = []
     artifacts = []
-    write_json(root / "queue/job_configs" / f"{args.job_id}.json", {
-        "job_id": args.job_id, "stage": args.stage, "sequence": args.sequence,
-        "spec": str(spec_path), "frozen_parameters": spec.get("frozen_parameters"),
-        "variants": spec.get("variants"), "counts": spec.get("counts"),
-        "render_ffmpeg_executable": env.get("PAPER_FFMPEG_EXECUTABLE"),
-    })
     def run(command):
         full = [CONDA, "run", "--no-capture-output", "-n", "ship_detect", "python", "-B", *map(str, command)]
         commands.append(full)
@@ -280,6 +278,13 @@ def run_job(args, execute=None):
     if marker.exists():
         marker.unlink()
     try:
+        spec = load_paper_spec(spec_path)
+        write_json(root / "queue/job_configs" / f"{args.job_id}.json", {
+            "job_id": args.job_id, "stage": args.stage, "sequence": args.sequence,
+            "spec": str(spec_path), "frozen_parameters": spec.get("frozen_parameters"),
+            "variants": spec.get("variants"), "counts": spec.get("counts"),
+            "render_ffmpeg_executable": env.get("PAPER_FFMPEG_EXECUTABLE"),
+        })
         if env.get("PAPER_FFMPEG_EXECUTABLE") and not Path(env["PAPER_FFMPEG_EXECUTABLE"]).is_file():
             raise FileNotFoundError(f"Frozen render encoder is absent: {env['PAPER_FFMPEG_EXECUTABLE']}")
         if args.stage == "main":

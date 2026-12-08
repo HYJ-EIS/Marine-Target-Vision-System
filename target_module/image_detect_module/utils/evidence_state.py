@@ -2002,13 +2002,6 @@ class EvidenceStateUpdater:
     def _active_missing_patience(self, track: EvidenceTrack, frame_idx: int) -> int:
         return int(self._cfg("MSDC_ACTIVE_MISSING_PATIENCE", 2))
 
-    @staticmethod
-    def _group_has_min_size(group: _ObservationGroup, min_size: float) -> bool:
-        box = group.box
-        width = float(box[2] - box[0])
-        height = float(box[3] - box[1])
-        return bool(width >= float(min_size) and height >= float(min_size))
-
     def _candidate_has_required_detection(self, track: EvidenceTrack) -> bool:
         if not bool(self._cfg("MSDC_CONFIRM_REQUIRE_DET", True)):
             return True

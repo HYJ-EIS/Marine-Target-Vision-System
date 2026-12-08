@@ -61,19 +61,13 @@ class Config:
     TRACKER_MATCH_THRESH = 0.2
     # 轨迹从候选状态转为确认状态所需的最少命中次数
     TRACKER_MIN_HITS = 3
-    # MS-DC-ELT Task 1: 低阈值检测调试开关与参数；默认不影响 baseline 跟踪链路
-    MSDC_DEBUG_LOW_DET = False
     # MS-DC-ELT 可见光低阈值检测置信度
     MSDC_LOW_CONF_VISIBLE = 0.18
     # MS-DC-ELT 红外低阈值检测置信度
     MSDC_LOW_CONF_INFRARED = 0.22
     # 低阈值检测框与高阈值检测框重叠过滤 IoU 阈值
     MSDC_LOW_HIGH_IOU_THRESH = 0.5
-    # 低阈值检测调试输出根目录
-    MSDC_DEBUG_LOW_DET_OUTPUT_DIR = os.path.join(OUTPUT_DIR, "msdc_debug")
 
-    # MS-DC-ELT Task 4: evidence state 配置；默认不接入 baseline 跟踪链路
-    MSDC_ENABLE = False
     MSDC_USE_REACQUIRE = _env_bool("MSDC_USE_REACQUIRE", True)
     # 是否把 candidate 轨迹也输出给调用方；默认只输出 active，避免影响可视化语义
     MSDC_OUTPUT_CANDIDATES = False

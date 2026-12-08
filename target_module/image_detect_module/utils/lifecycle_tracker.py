@@ -590,20 +590,6 @@ class MSDCLifecycleTracker:
         )
         return keep_mask, iou, distances
 
-    def _low_boxes_near_tracks_mask(self, boxes: list[dict], tracks: list[EvidenceTrack]) -> np.ndarray:
-        if not boxes or not tracks:
-            return np.ones(len(boxes), dtype=bool)
-        box_xyxy = np.vstack([xywh_to_xyxy(box) for box in boxes])
-        track_xyxy = np.vstack([self._predict_track_xyxy(track) for track in tracks])
-        iou = self._iou_matrix(box_xyxy, track_xyxy)
-        distances = self._center_distance_matrix(box_xyxy, track_xyxy)
-        iou_thresh = float(getattr(self.config, "MSDC_LOW_OBS_TRACK_PROXIMITY_IOU", 0.01))
-        center_thresh = float(getattr(self.config, "MSDC_LOW_OBS_TRACK_PROXIMITY_CENTER_DIST", 240.0))
-        return np.logical_or(
-            np.max(iou, axis=1) >= iou_thresh,
-            np.min(distances, axis=1) <= center_thresh,
-        )
-
     @staticmethod
     def _predict_track_xyxy(track: EvidenceTrack) -> np.ndarray:
         box = np.asarray(track.box, dtype=np.float64).reshape(4).copy()

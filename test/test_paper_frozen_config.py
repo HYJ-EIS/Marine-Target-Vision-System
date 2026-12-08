@@ -38,6 +38,27 @@ def test_applies_full_and_baseline_before_registry_without_replacing_dicts(tmp_p
     assert spec["class_names"] == ["USV", "fishship", "UAV"]
 
 
+def test_retired_fields_are_omitted_from_frozen_and_builtin_profiles(tmp_path):
+    from target_module.image_detect_module.config import Config, FORMAL_V3_ENV, MSDC_V3_CONFIG
+
+    retired = {
+        "MSDC_DEBUG_LOW_DET": False, "MSDC_DEBUG_LOW_DET_OUTPUT_DIR": "/old/debug",
+        "MSDC_ENABLE": False,
+    }
+    spec, config, path = _inputs(tmp_path)
+    legacy = copy.deepcopy(spec)
+    legacy["frozen_parameters"]["full_profile"].update(retired)
+    legacy["variants"][0]["overrides"].update(retired)
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+
+    profile, env = {}, {}
+    assert apply_frozen_paper_config(config, profile, env, path) == spec
+    assert profile == spec["frozen_parameters"]["full_profile"]
+    for fields in (vars(Config), MSDC_V3_CONFIG, FORMAL_V3_ENV, env, vars(config)):
+        assert retired.keys().isdisjoint(fields)
+    assert json.loads(path.read_text(encoding="utf-8")) == legacy
+
+
 @pytest.mark.parametrize("bad", ["unknown", "type", "class_order", "variant_key"])
 def test_rejects_incompatible_specs_before_mutating_config(tmp_path, bad):
     spec, config, path = _inputs(tmp_path)
