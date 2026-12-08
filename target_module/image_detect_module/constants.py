@@ -82,5 +82,4 @@ METHOD_LABELS = {
     "official_botsort": "FFCA-YOLO + BoT-SORT (official)",
     "msdc_elt": "FFCA-YOLO + MS-DC-ELT",
     FORMAL_MSDC_VARIANT: "FFCA-YOLO + MS-DC-ELT v3",
-    "v3_candidate_topk_no_roi_no_motion": "FFCA-YOLO + MS-DC-ELT v3",
 }

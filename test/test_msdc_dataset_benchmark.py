@@ -75,7 +75,7 @@ def test_metadata_and_failure_records_are_written(tmp_path):
         dataset_roots=[tmp_path / "dataset_a", tmp_path / "dataset_b"],
         output_root=tmp_path / "out",
         trackers=["official_ocsort", "official_botsort", "msdc_elt"],
-        variants=["v3_candidate_topk_no_roi_no_motion"],
+        variants=["msdc_v3"],
         max_frames=0,
         duration_seconds=0.0,
         render=True,
@@ -293,8 +293,8 @@ def test_write_motchallenge_gt_sequence_can_clip_gt_to_max_frames(tmp_path):
 def test_build_render_command_uses_effective_export_max_frames(tmp_path):
     cmd = _build_render_command(
         input_video=tmp_path / "video.mp4",
-        tracker_file=tmp_path / "trackers" / "v3_candidate_topk_no_roi_no_motion" / "data" / "seq.txt",
-        output_file=tmp_path / "visualizations" / "seq" / "v3_candidate_topk_no_roi_no_motion.mp4",
+        tracker_file=tmp_path / "trackers" / "msdc_v3" / "data" / "seq.txt",
+        output_file=tmp_path / "visualizations" / "seq" / "msdc_v3.mp4",
         max_frames=1798,
         progress_interval=300,
     )
@@ -309,8 +309,8 @@ def test_build_render_command_uses_effective_export_max_frames(tmp_path):
 def test_build_render_command_accepts_class_source_none(tmp_path):
     cmd = _build_render_command(
         input_video=tmp_path / "video.mp4",
-        tracker_file=tmp_path / "trackers" / "v3_candidate_topk_no_roi_no_motion" / "data" / "seq.txt",
-        output_file=tmp_path / "visualizations" / "seq" / "v3_candidate_topk_no_roi_no_motion.mp4",
+        tracker_file=tmp_path / "trackers" / "msdc_v3" / "data" / "seq.txt",
+        output_file=tmp_path / "visualizations" / "seq" / "msdc_v3.mp4",
         max_frames=1798,
         progress_interval=300,
         class_source="none",

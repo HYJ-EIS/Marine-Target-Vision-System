@@ -15,7 +15,6 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from target_module.image_detect_module.constants import (  # noqa: E402
-    FORMAL_MSDC_VARIANT,
     MAIN_MSDC_TRACKER,
     METHOD_LABELS,
     METRIC_FIELDS,
@@ -25,159 +24,12 @@ from target_module.image_detect_module.constants import (  # noqa: E402
 )
 from tools.experiments.run_msdc_ablation import (  # noqa: E402
     ABLATION_VARIANTS as FORMAL_ABLATION_VARIANTS,
-    FORMAL_V3_ENV,
 )
 
 
-LEGACY_FORMAL_MSDC_VARIANT = "v3_candidate_topk_no_roi_no_motion"
-MAIN_TRACKERS = set(SUMMARY_MAIN_TRACKERS) | {LEGACY_FORMAL_MSDC_VARIANT}
-
-LEGACY_ABLATION_FIELDS = [
-    "MSDC_LOW_CANDIDATE_ENABLE",
-    "MSDC_USE_REACQUIRE",
-    "MSDC_REUSE_GUARD_ENABLE",
-    "MSDC_LOW_INHERIT_ENABLE",
-    "MSDC_OUTPUT_NMS_ENABLE",
-    "MSDC_OUTPUT_MAX_REAL_DET_AGE",
-    "MSDC_OUTPUT_MIN_BOX_SIZE",
-    "MSDC_LOW_CONFIRM_MIN_HITS",
-    "MSDC_LOW_CONFIRM_WINDOW",
-    "MSDC_CONFIRM_MIN_REAL_DET_HITS",
-    "MSDC_CANDIDATE_MAX_AGE",
-    "MSDC_LOW_OBS_TOPK",
-    "MSDC_LOW_OBS_GLOBAL_TOPK",
-    "MSDC_LOW_OBS_PER_TRACK_NEAREST",
-    "MSDC_LOW_OBS_MAX_PER_FRAME",
-    "MSDC_LOW_OBS_MIN_CONF",
-    "MSDC_LOW_OBS_REQUIRE_TRACK_PROXIMITY",
-    "MSDC_EVIDENCE_MODE",
-    "MSDC_REACQUIRE_SCORE",
-    "MSDC_LOW_INHERIT_SCORE",
-    "MSDC_EVIDENCE_ALPHA",
-    "MSDC_CONFIRM_SCORE",
-    "MSDC_DEBUG_EVENTS",
-    "MSDC_MAX_ACTIVE_TRACKS",
-    "MSDC_MAX_LOST_TRACKS",
-    "MSDC_MAX_CANDIDATES",
-    "MSDC_MAX_LOW_CANDIDATES",
-    "MSDC_MAX_TOTAL_TRACKS",
-    "MSDC_REACQUIRE_INTERVAL",
-    "MSDC_REACQUIRE_CENTER_DIST",
-    "MSDC_REACQUIRE_MAX_CENTER_DIST",
-    "MSDC_PENDING_RECOVERY_ENABLE",
-    "MSDC_PENDING_RECOVERY_FRAMES",
-    "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH",
-    "MSDC_PENDING_RECOVERY_MAX_LOST_AGE",
-    "MSDC_PENDING_RECOVERY_REMOVED_GUARD_FRAMES",
-]
-FORMAL_ABLATION_FIELDS = list(dict.fromkeys(
-    field
-    for env in [FORMAL_V3_ENV, *FORMAL_ABLATION_VARIANTS.values()]
-    for field in env
+ABLATION_FIELDS = list(dict.fromkeys(
+    field for env in FORMAL_ABLATION_VARIANTS.values() for field in env
 ))
-ABLATION_FIELDS = list(dict.fromkeys([*LEGACY_ABLATION_FIELDS, *FORMAL_ABLATION_FIELDS]))
-
-ABLATION_SWITCH_DEFAULTS = {
-    "MSDC_LOW_CANDIDATE_ENABLE": "False",
-    "MSDC_USE_REACQUIRE": "True",
-    "MSDC_REUSE_GUARD_ENABLE": "True",
-    "MSDC_LOW_INHERIT_ENABLE": "True",
-    "MSDC_OUTPUT_NMS_ENABLE": "True",
-    "MSDC_OUTPUT_MAX_REAL_DET_AGE": "3",
-    "MSDC_OUTPUT_MIN_BOX_SIZE": "12",
-    "MSDC_LOW_CONFIRM_MIN_HITS": "5",
-    "MSDC_LOW_CONFIRM_WINDOW": "8",
-    "MSDC_CONFIRM_MIN_REAL_DET_HITS": "4",
-    "MSDC_CANDIDATE_MAX_AGE": "5",
-    "MSDC_LOW_OBS_TOPK": "0",
-    "MSDC_LOW_OBS_GLOBAL_TOPK": "0",
-    "MSDC_LOW_OBS_PER_TRACK_NEAREST": "1",
-    "MSDC_LOW_OBS_MAX_PER_FRAME": "64",
-    "MSDC_LOW_OBS_MIN_CONF": "0.0",
-    "MSDC_LOW_OBS_REQUIRE_TRACK_PROXIMITY": "True",
-    "MSDC_EVIDENCE_MODE": "score",
-    "MSDC_REACQUIRE_SCORE": "0.8",
-    "MSDC_LOW_INHERIT_SCORE": "0.40",
-    "MSDC_EVIDENCE_ALPHA": "0.85",
-    "MSDC_CONFIRM_SCORE": "2.5",
-    "MSDC_DEBUG_EVENTS": "True",
-    "MSDC_MAX_ACTIVE_TRACKS": "128",
-    "MSDC_MAX_LOST_TRACKS": "64",
-    "MSDC_MAX_CANDIDATES": "64",
-    "MSDC_MAX_LOW_CANDIDATES": "48",
-    "MSDC_MAX_TOTAL_TRACKS": "256",
-    "MSDC_REACQUIRE_INTERVAL": "1",
-    "MSDC_REACQUIRE_CENTER_DIST": "160",
-    "MSDC_REACQUIRE_MAX_CENTER_DIST": "240",
-    "MSDC_PENDING_RECOVERY_ENABLE": "False",
-    "MSDC_PENDING_RECOVERY_FRAMES": "1",
-    "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH": "True",
-    "MSDC_PENDING_RECOVERY_MAX_LOST_AGE": "40",
-    "MSDC_PENDING_RECOVERY_REMOVED_GUARD_FRAMES": "80",
-}
-ABLATION_SWITCH_OVERRIDES = {
-    "Ours-no-reacquire": {"MSDC_USE_REACQUIRE": "False"},
-    "Ours-no-removed-guard": {"MSDC_REUSE_GUARD_ENABLE": "False"},
-    "v2_output_age5_size8": {
-        "MSDC_OUTPUT_MAX_REAL_DET_AGE": "5",
-        "MSDC_OUTPUT_MIN_BOX_SIZE": "8",
-    },
-    "v2_output_age8_size8": {
-        "MSDC_OUTPUT_MAX_REAL_DET_AGE": "8",
-        "MSDC_OUTPUT_MIN_BOX_SIZE": "8",
-    },
-    "v2_output_age12_size8": {
-        "MSDC_OUTPUT_MAX_REAL_DET_AGE": "12",
-        "MSDC_OUTPUT_MIN_BOX_SIZE": "8",
-    },
-    "v2_candidate_low3_window6": {
-        "MSDC_LOW_CONFIRM_MIN_HITS": "3",
-        "MSDC_LOW_CONFIRM_WINDOW": "6",
-    },
-    "v2_candidate_low4_window8": {
-        "MSDC_LOW_CONFIRM_MIN_HITS": "4",
-        "MSDC_LOW_CONFIRM_WINDOW": "8",
-    },
-    "v2_candidate_real2_age8": {
-        "MSDC_CONFIRM_MIN_REAL_DET_HITS": "2",
-        "MSDC_CANDIDATE_MAX_AGE": "8",
-    },
-    "v2_candidate_topk": {
-        "MSDC_LOW_OBS_TOPK": "32",
-        "MSDC_LOW_OBS_GLOBAL_TOPK": "32",
-        "MSDC_LOW_OBS_MIN_CONF": "0.25",
-    },
-    LEGACY_FORMAL_MSDC_VARIANT: {
-        "MSDC_USE_REACQUIRE": "True",
-        "MSDC_REUSE_GUARD_ENABLE": "True",
-        "MSDC_LOW_OBS_TOPK": "32",
-        "MSDC_LOW_OBS_GLOBAL_TOPK": "32",
-        "MSDC_LOW_OBS_PER_TRACK_NEAREST": "1",
-        "MSDC_LOW_OBS_MAX_PER_FRAME": "64",
-        "MSDC_LOW_OBS_MIN_CONF": "0.25",
-        "MSDC_LOW_OBS_REQUIRE_TRACK_PROXIMITY": "True",
-        "MSDC_DEBUG_EVENTS": "False",
-        "MSDC_MAX_ACTIVE_TRACKS": "128",
-        "MSDC_MAX_LOST_TRACKS": "64",
-        "MSDC_MAX_CANDIDATES": "64",
-        "MSDC_MAX_LOW_CANDIDATES": "48",
-        "MSDC_MAX_TOTAL_TRACKS": "256",
-    },
-    "v2_speed_diag_off": {
-        "MSDC_DEBUG_EVENTS": "False",
-    },
-    "v2_reacquire_interval1": {
-        "MSDC_REACQUIRE_INTERVAL": "1",
-    },
-    "v2_reacquire_interval2": {
-        "MSDC_REACQUIRE_INTERVAL": "2",
-    },
-    "v2_reacquire_interval5_center240": {
-        "MSDC_REACQUIRE_INTERVAL": "5",
-        "MSDC_REACQUIRE_CENTER_DIST": "240",
-        "MSDC_REACQUIRE_MAX_CENTER_DIST": "320",
-    },
-}
 
 PATH_PATTERNS = [
     ("mot_result", "**/trackers/*/data/*.txt"),
@@ -274,7 +126,7 @@ def write_main_results(
     for metric in metric_rows:
         tracker = metric.get("tracker", "")
         tracker_key = _main_tracker_key(tracker)
-        if tracker_key not in MAIN_TRACKERS:
+        if tracker_key not in SUMMARY_MAIN_TRACKERS:
             continue
         rows.append({
             "run_name": run_name,
@@ -292,18 +144,8 @@ def write_main_results(
 
 def _ablation_switches(variant: str) -> dict[str, str]:
     variant_key = _variant_key_from_tracker(variant)
-    switches = {field: "N/A" for field in ABLATION_FIELDS}
-    if variant_key in FORMAL_ABLATION_VARIANTS:
-        switches.update({
-            "MSDC_REUSE_GUARD_ENABLE": "True",
-            "MSDC_EVIDENCE_MODE": "score",
-        })
-        switches.update({key: str(value) for key, value in FORMAL_ABLATION_VARIANTS[variant_key].items()})
-        return switches
-
-    switches.update(ABLATION_SWITCH_DEFAULTS)
-    switches.update(ABLATION_SWITCH_OVERRIDES.get(variant_key, {}))
-    return switches
+    env = FORMAL_ABLATION_VARIANTS.get(variant_key, {})
+    return {field: env.get(field, "N/A") for field in ABLATION_FIELDS}
 
 
 def write_ablation_results(

@@ -27,10 +27,6 @@ from target_module.image_detect_module.constants import (  # noqa: E402
 )
 
 
-# Compatibility export; the formal profile is owned by config.py.
-V3_CANDIDATE_TOPK_NO_ROI_NO_MOTION_ENV = dict(FORMAL_V3_ENV)
-
-
 ABLATION_VARIANTS = {
     FORMAL_MSDC_VARIANT: dict(FORMAL_V3_ENV),
     "gated_hungarian": {**FORMAL_V3_ENV, "MSDC_ASSOC_METHOD": "gated_hungarian"},

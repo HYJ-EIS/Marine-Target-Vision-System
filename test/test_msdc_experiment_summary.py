@@ -33,7 +33,7 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 def _write_summary(path: Path) -> None:
     _write_csv(path, [
         {"tracker": "official_ocsort", "HOTA": "10", "DetA": "20", "AssA": "30", "MOTA": "40", "IDF1": "50", "IDSW": "6", "FP": "7", "FN": "8", "IDTP": "9", "IDFP": "10", "IDFN": "11"},
-        {"tracker": "v3_candidate_topk_no_roi_no_motion", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
+        {"tracker": "msdc_v3", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
     ])
 
 
@@ -118,13 +118,13 @@ def test_main_results_maps_trackers_to_method_labels(tmp_path):
     assert out.read_text(encoding="utf-8-sig").splitlines()[0].startswith("run_name,method,tracker")
 
 
-def test_main_results_include_v3_candidate_topk_no_roi_no_motion_as_msdc_v3(tmp_path):
+def test_main_results_include_formal_msdc_v3(tmp_path):
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
         {"tracker": "official_ocsort", "HOTA": "10", "DetA": "20", "AssA": "30", "MOTA": "40", "IDF1": "50", "IDSW": "6", "FP": "7", "FN": "8", "IDTP": "9", "IDFP": "10", "IDFN": "11"},
         {"tracker": "official_botsort", "HOTA": "11", "DetA": "21", "AssA": "31", "MOTA": "41", "IDF1": "51", "IDSW": "5", "FP": "6", "FN": "7", "IDTP": "8", "IDFP": "9", "IDFN": "10"},
         {"tracker": "bytetrack", "HOTA": "9", "DetA": "19", "AssA": "29", "MOTA": "39", "IDF1": "49", "IDSW": "7", "FP": "8", "FN": "9", "IDTP": "10", "IDFP": "11", "IDFN": "12"},
-        {"tracker": "v3_candidate_topk_no_roi_no_motion", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
+        {"tracker": "msdc_v3", "HOTA": "12", "DetA": "22", "AssA": "32", "MOTA": "42", "IDF1": "52", "IDSW": "4", "FP": "5", "FN": "6", "IDTP": "7", "IDFP": "8", "IDFN": "9"},
     ])
 
     rows = write_main_results(
@@ -134,8 +134,8 @@ def test_main_results_include_v3_candidate_topk_no_roi_no_motion_as_msdc_v3(tmp_
         benchmark_root=tmp_path,
     )
 
-    assert [row["tracker"] for row in rows] == ["official_ocsort", "official_botsort", "bytetrack", "v3_candidate_topk_no_roi_no_motion"]
-    assert rows[3]["method"] == METHOD_LABELS["v3_candidate_topk_no_roi_no_motion"]
+    assert [row["tracker"] for row in rows] == ["official_ocsort", "official_botsort", "bytetrack", "msdc_v3"]
+    assert rows[3]["method"] == METHOD_LABELS["msdc_v3"]
 
 
 def test_main_results_include_replay_tracker_names(tmp_path):
@@ -171,8 +171,8 @@ def test_main_results_include_replay_tracker_names(tmp_path):
 def test_ablation_results_keeps_variant_names(tmp_path):
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
-        {"tracker": "Ours-no-reacquire", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
-        {"tracker": "v2_candidate_topk", "HOTA": "50", "DetA": "51", "AssA": "52", "MOTA": "53", "IDF1": "54", "IDSW": "9", "FP": "8", "FN": "7", "IDTP": "6", "IDFP": "5", "IDFN": "4"},
+        {"tracker": "no_direct_reacquire", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
+        {"tracker": "archived_experiment", "HOTA": "50", "DetA": "51", "AssA": "52", "MOTA": "53", "IDF1": "54", "IDSW": "9", "FP": "8", "FN": "7", "IDTP": "6", "IDFP": "5", "IDFN": "4"},
     ])
 
     rows = write_ablation_results(
@@ -182,62 +182,9 @@ def test_ablation_results_keeps_variant_names(tmp_path):
         benchmark_root=tmp_path,
     )
 
-    assert rows[0]["variant"] == "Ours-no-reacquire"
-    assert rows[1]["variant"] == "v2_candidate_topk"
-
-
-def test_ablation_results_reports_retained_switches_for_known_variants(tmp_path):
-    variants = [
-        "Ours-no-reacquire",
-        "Ours-no-removed-guard",
-    ]
-    summary = tmp_path / "eval" / "motchallenge_summary.csv"
-    _write_csv(summary, [
-        {"tracker": variant, "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"}
-        for variant in variants
-    ])
-
-    rows = write_ablation_results(
-        metric_rows=load_metric_rows(summary),
-        output_csv=tmp_path / "ablation_results.csv",
-        run_name="ablation_full",
-        benchmark_root=tmp_path,
-    )
-
-    by_variant = {row["variant"]: row for row in rows}
-    assert by_variant["Ours-no-reacquire"]["MSDC_USE_REACQUIRE"] == "False"
-    assert by_variant["Ours-no-removed-guard"]["MSDC_REUSE_GUARD_ENABLE"] == "False"
-
-
-def test_ablation_results_reports_new_v2_speed_ablation_switches(tmp_path):
-    variants = [
-        "v2_output_age5_size8",
-        "v2_candidate_low3_window6",
-        "v2_candidate_real2_age8",
-        "v2_candidate_topk",
-        "v3_candidate_topk_no_roi_no_motion",
-        "v2_speed_diag_off",
-    ]
-    summary = tmp_path / "eval" / "motchallenge_summary.csv"
-    _write_csv(summary, [
-        {"tracker": variant, "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"}
-        for variant in variants
-    ])
-
-    rows = write_ablation_results(
-        metric_rows=load_metric_rows(summary),
-        output_csv=tmp_path / "ablation_results.csv",
-        run_name="ablation_full",
-        benchmark_root=tmp_path,
-    )
-    by_variant = {row["variant"]: row for row in rows}
-
-    assert by_variant["v2_output_age5_size8"]["MSDC_OUTPUT_MAX_REAL_DET_AGE"] == "5"
-    assert by_variant["v2_candidate_low3_window6"]["MSDC_LOW_CONFIRM_MIN_HITS"] == "3"
-    assert by_variant["v2_candidate_real2_age8"]["MSDC_CONFIRM_MIN_REAL_DET_HITS"] == "2"
-    assert by_variant["v2_candidate_topk"]["MSDC_LOW_OBS_TOPK"] == "32"
-    assert by_variant["v3_candidate_topk_no_roi_no_motion"]["MSDC_LOW_OBS_TOPK"] == "32"
-    assert by_variant["v2_speed_diag_off"]["MSDC_DEBUG_EVENTS"] == "False"
+    assert rows[0]["variant"] == "no_direct_reacquire"
+    assert rows[1]["variant"] == "archived_experiment"
+    assert rows[1]["MSDC_USE_REACQUIRE"] == "N/A"
 
 
 def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
@@ -457,26 +404,3 @@ def test_cli_materializes_missing_rows_for_absent_optional_sources(tmp_path, mon
     assert "slice/slice_metrics/slice_metrics.csv" in slice_rows[0]["failure"]
     assert diagnostic_rows[0]["status"] == "missing"
     assert "diagnostics/msdc_diagnostic_summary.csv" in diagnostic_rows[0]["failure"]
-
-
-def test_v2_ablation_switches_are_reported():
-    from tools.evaluation.msdc_experiment_summary import _ablation_switches
-
-    switches = _ablation_switches("v2_candidate_real2_age8")
-    assert switches["MSDC_USE_REACQUIRE"] == "True"
-    assert switches["MSDC_REUSE_GUARD_ENABLE"] == "True"
-    assert switches["MSDC_CONFIRM_MIN_REAL_DET_HITS"] == "2"
-    assert switches["MSDC_CANDIDATE_MAX_AGE"] == "8"
-
-
-def test_v2_ablation_switches_report_all_changed_fields():
-    from tools.evaluation.msdc_experiment_summary import ABLATION_FIELDS, _ablation_switches
-
-    for field in [
-        "MSDC_REACQUIRE_MAX_CENTER_DIST",
-    ]:
-        assert field in ABLATION_FIELDS
-
-    reacquire_switches = _ablation_switches("v2_reacquire_interval5_center240")
-    assert reacquire_switches["MSDC_REACQUIRE_CENTER_DIST"] == "240"
-    assert reacquire_switches["MSDC_REACQUIRE_MAX_CENTER_DIST"] == "320"

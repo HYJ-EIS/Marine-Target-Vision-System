@@ -36,7 +36,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
 from tools.experiments.run_msdc_ablation import (  # noqa: E402
     ABLATION_VARIANTS,
     FORMAL_MSDC_VARIANT,
-    V3_CANDIDATE_TOPK_NO_ROI_NO_MOTION_ENV,
+    FORMAL_V3_ENV,
 )
 
 
@@ -58,8 +58,7 @@ def _coerce_formal_v3_value(key: str, value: str) -> bool | int | float | str:
 
 
 FORMAL_V3_CONFIG_OVERRIDES = {
-    key: _coerce_formal_v3_value(key, V3_CANDIDATE_TOPK_NO_ROI_NO_MOTION_ENV[key])
-    for key in V3_CANDIDATE_TOPK_NO_ROI_NO_MOTION_ENV
+    key: _coerce_formal_v3_value(key, value) for key, value in FORMAL_V3_ENV.items()
 }
 FORMAL_V3_CONFIG_OVERRIDES["MSDC_DEBUG_EVENTS"] = False
 

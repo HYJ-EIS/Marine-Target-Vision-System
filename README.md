@@ -148,7 +148,7 @@ MS-DC-ELT 主要文件：
 
 - 公共参数修改 `Config.MSDC_*`，例如 `MSDC_OUTPUT_MIN_BOX_SIZE=5`；v3 自动继承，不再由 replay 脚本中的重复参数表覆盖。
 - 仅供 v3 使用的差异修改文件末尾 `MSDC_V3_OVERRIDES`：目前为 `MSDC_LOW_CANDIDATE_ENABLE=False`、`MSDC_DEBUG_EVENTS=True`，以及 ACTIVE/LOST/CANDIDATE/LOW_CANDIDATE/TOTAL 容量 `128/64/64/48/256`。也可在此加入已有 `MSDC_*` 字段，使其仅在 v3 中采用指定值；未知字段会报错。
-- 启动时由基础 Config 加上 v3 overrides 生成完整 `MSDC_V3_CONFIG` 和环境变量格式的 `FORMAL_V3_ENV`。消融入口保留兼容导出，replay、速度测试、敏感性分析和单目标预标注均读取同一来源。修改配置文件后需重启进程。
+- 启动时由基础 Config 加上 v3 overrides 生成完整 `MSDC_V3_CONFIG` 和环境变量格式的 `FORMAL_V3_ENV`。消融、replay、速度测试、敏感性分析和单目标预标注均读取同一来源。修改配置文件后需重启进程。
 - 优先级为：基础 Config（含启动时环境变量）→ `MSDC_V3_OVERRIDES` → 消融/显式实验覆盖。启动后临时修改 Config 或环境变量不会污染已生成的正式配置快照。纯速度测试仍按既有计时约定关闭诊断日志。
 - 导出子进程会接收完整配置；`Config` 加载时也读取此前采用字面值定义的 `MSDC_*` 环境变量，确保公共参数和 v3 专用覆盖在子进程中一致。普通入口未选择 v3 时继续使用基础 Config。
 
