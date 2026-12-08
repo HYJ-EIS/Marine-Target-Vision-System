@@ -68,7 +68,6 @@ def test_paper_registry_changes_only_the_prescribed_fields(name, delta):
     resolved = {key: decoded(entry[key], value) for key, value in MSDC_V3_CONFIG.items()}
     assert resolved == {**MSDC_V3_CONFIG, **delta}
     assert resolved["MSDC_EVIDENCE_MODE"] == "score"
-    assert resolved["MSDC_LOW_CANDIDATE_ENABLE"] is False
     assert resolved["MSDC_PENDING_RECOVERY_ENABLE"] is False
 
 

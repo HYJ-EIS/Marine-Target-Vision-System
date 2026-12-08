@@ -65,7 +65,6 @@ evidence_state.py
         |-- _reacquire_lost_track_indices()
         |-- _apply_matched_observation()
         |-- _apply_negative_evidence()
-        |-- _resolve_low_candidate_inheritance()
         |-- _transition_track()
         |-- spawn_candidates()
         |
@@ -73,7 +72,6 @@ evidence_state.py
 
 [6. Track States]
 msdc_types.py
-  LOW_CANDIDATE
   CANDIDATE
   ACTIVE
   LOST
@@ -83,11 +81,7 @@ msdc_types.py
 
 [7. State Transitions]
 evidence_state.py
-  None          → LOW_CANDIDATE
   None          → CANDIDATE
-
-  LOW_CANDIDATE → ACTIVE
-  LOW_CANDIDATE → REMOVED
 
   CANDIDATE     → ACTIVE
   CANDIDATE     → REMOVED

@@ -109,41 +109,6 @@ class SpawnSuppressConfig(Config):
     MSDC_SPAWN_SUPPRESS_CENTER_DIST = 80.0
 
 
-class LowSpawnSuppressConfig(SpawnSuppressConfig):
-    MSDC_LOW_SPAWN_SUPPRESS_CENTER_DIST = 120.0
-
-
-class LowCandidateConfig(Config):
-    MSDC_LOW_CANDIDATE_ENABLE = True
-    MSDC_CONFIRM_REQUIRE_HIGH_DET = True
-    MSDC_LOW_SPAWN_MIN_CONF = 0.30
-    MSDC_LOW_CONFIRM_MIN_HITS = 5
-    MSDC_LOW_CONFIRM_WINDOW = 8
-    MSDC_LOW_CONFIRM_MIN_AVG_SCORE = 0.22
-    MSDC_LOW_CONFIRM_MAX_MISSES = 1
-    MSDC_LOW_CONFIRM_MAX_AREA_CHANGE = 1.8
-
-
-class LowCandidateInheritConfig(LowCandidateConfig):
-    MSDC_LOW_INHERIT_ENABLE = True
-    MSDC_LOW_INHERIT_SCORE = 0.5
-    MSDC_LOW_INHERIT_IOU_THRESH = 0.0
-    MSDC_LOW_INHERIT_CENTER_DIST = 80.0
-    MSDC_LOW_INHERIT_MAX_LOST_AGE = 60
-    MSDC_LOW_INHERIT_CLASS_MATCH = True
-
-
-class LowCandidateInheritHistoryVelocityConfig(LowCandidateInheritConfig):
-    MSDC_LOW_INHERIT_CENTER_DIST = 25.0
-    MSDC_LOW_INHERIT_MAX_LOST_AGE = 40
-
-
-class LowCandidateInheritClassDriftConfig(LowCandidateInheritConfig):
-    MSDC_LOW_INHERIT_SCORE = 0.4
-    MSDC_LOW_INHERIT_CENTER_DIST = 60.0
-    MSDC_LOW_INHERIT_CLASS_MATCH = True
-
-
 class ReacquireScaleGateConfig(Config):
     MSDC_USE_REACQUIRE = True
     MSDC_REACQUIRE_INTERVAL = 1
@@ -163,7 +128,6 @@ class HardCapConfig(Config):
     MSDC_MAX_ACTIVE_TRACKS = 2
     MSDC_MAX_LOST_TRACKS = 1
     MSDC_MAX_CANDIDATES = 2
-    MSDC_MAX_LOW_CANDIDATES = 1
     MSDC_MAX_TOTAL_TRACKS = 6
 
 
@@ -286,20 +250,6 @@ def test_unknown_core_association_method_is_rejected():
         updater.associate_tracks_to_observations([_track(1, TrackState.ACTIVE)], groups)
 
 
-def _low_history(start_frame, boxes, score=0.35):
-    history = []
-    for offset, box in enumerate(boxes):
-        x1, y1, x2, y2 = box
-        history.append({
-            "frame_idx": start_frame + offset,
-            "score": score,
-            "box": [float(v) for v in box],
-            "area": float(max(0, x2 - x1) * max(0, y2 - y1)),
-            "center": [float((x1 + x2) / 2), float((y1 + y2) / 2)],
-        })
-    return history
-
-
 def _track(gid, state, score=1.0, last_seen=0):
     return EvidenceTrack(
         gid=gid,
@@ -419,8 +369,6 @@ def test_update_tracks_enforces_state_pool_hard_caps():
         _track(6, TrackState.CANDIDATE, score=0.5, last_seen=10),
         _track(7, TrackState.CANDIDATE, score=1.5, last_seen=12),
         _track(8, TrackState.CANDIDATE, score=1.0, last_seen=11),
-        _track(9, TrackState.LOW_CANDIDATE, score=0.4, last_seen=11),
-        _track(10, TrackState.LOW_CANDIDATE, score=0.8, last_seen=12),
     ]
 
     tracks, _ = updater.update_tracks(tracks, [], frame_idx=13)
@@ -429,11 +377,9 @@ def test_update_tracks_enforces_state_pool_hard_caps():
     assert sum(1 for track in tracks if track.state == TrackState.ACTIVE) <= HardCapConfig.MSDC_MAX_ACTIVE_TRACKS
     assert sum(1 for track in tracks if track.state == TrackState.LOST) <= HardCapConfig.MSDC_MAX_LOST_TRACKS
     assert sum(1 for track in tracks if track.state == TrackState.CANDIDATE) <= HardCapConfig.MSDC_MAX_CANDIDATES
-    assert sum(1 for track in tracks if track.state == TrackState.LOW_CANDIDATE) <= HardCapConfig.MSDC_MAX_LOW_CANDIDATES
     assert sum(1 for track in tracks if track.state != TrackState.REMOVED) <= HardCapConfig.MSDC_MAX_TOTAL_TRACKS
     assert states_by_gid[2] == TrackState.ACTIVE
     assert states_by_gid[5] == TrackState.LOST
-    assert states_by_gid[10] == TrackState.LOW_CANDIDATE
 
 
 def test_low_confidence_observation_does_not_spawn_candidate():
@@ -449,8 +395,8 @@ def test_low_confidence_observation_does_not_spawn_candidate():
     assert events == []
 
 
-def test_low_only_observation_spawns_hidden_low_candidate_not_public_candidate():
-    updater = EvidenceStateUpdater(LowCandidateConfig)
+def test_low_only_observation_spawns_ordinary_candidate():
+    updater = EvidenceStateUpdater(Config)
 
     tracks, events = updater.update_tracks(
         [],
@@ -459,233 +405,19 @@ def test_low_only_observation_spawns_hidden_low_candidate_not_public_candidate()
     )
 
     assert len(tracks) == 1
-    assert tracks[0].state == TrackState.LOW_CANDIDATE
+    assert tracks[0].state == TrackState.CANDIDATE
     assert tracks[0].public_id is None
-    assert [event.event_type for event in events] == ["NEW_LOW_CANDIDATE"]
+    assert [event.event_type for event in events] == ["NEW_CANDIDATE"]
 
+    for frame_idx in range(1, 5):
+        tracks, events = updater.update_tracks(tracks, [_obs(frame_idx, score=0.9)], frame_idx)
+        assert tracks[0].state == TrackState.CANDIDATE
+        assert tracks[0].public_id is None
+        assert events == []
 
-def test_stable_low_candidate_confirms_active_after_temporal_gate():
-    updater = EvidenceStateUpdater(LowCandidateConfig)
-    tracks = []
-    events = []
-
-    for frame_idx in range(5):
-        tracks, events = updater.update_tracks(
-            tracks,
-            [_obs(frame_idx, source="low_det", score=0.35, box=[10 + frame_idx, 10, 20 + frame_idx, 20])],
-            frame_idx=frame_idx,
-        )
-
-    assert len(tracks) == 1
+    tracks, events = updater.update_tracks(tracks, [_obs(5, source="high_det")], 5)
     assert tracks[0].state == TrackState.ACTIVE
-    assert tracks[0].public_id == 1
-    assert tracks[0].hits == 5
-    assert tracks[0].real_det_hits == 5
-    assert [event.event_type for event in events] == ["CONFIRM_LOW_ACTIVE"]
-
-
-def test_stable_low_candidate_inherits_nearby_lost_public_id_before_new_id():
-    updater = EvidenceStateUpdater(LowCandidateInheritConfig)
-    lost = EvidenceTrack(
-        gid=3,
-        public_id=3,
-        state=TrackState.LOST,
-        box=[100, 100, 120, 120],
-        velocity=[1.0, 0.0],
-        evidence_score=1.1,
-        hits=6,
-        misses=3,
-        age=18,
-        last_seen=10,
-        last_real_det_frame=10,
-        real_det_hits=6,
-        class_id=2,
-        class_name="UAV",
-    )
-    low_candidate = EvidenceTrack(
-        gid=9,
-        public_id=None,
-        state=TrackState.LOW_CANDIDATE,
-        box=[103, 100, 123, 120],
-        velocity=[1.0, 0.0],
-        evidence_score=1.8,
-        hits=4,
-        misses=0,
-        age=4,
-        last_seen=14,
-        last_real_det_frame=14,
-        real_det_hits=4,
-        low_det_history=_low_history(11, [
-            [100, 100, 120, 120],
-            [101, 100, 121, 120],
-            [102, 100, 122, 120],
-            [103, 100, 123, 120],
-        ]),
-        source_history=["low_det"] * 4,
-        class_id=2,
-        class_name="UAV",
-    )
-
-    tracks, events = updater.update_tracks(
-        [lost, low_candidate],
-        [_obs(15, source="low_det", score=0.35, box=[104, 100, 124, 120])],
-        frame_idx=15,
-    )
-
-    event_types = [event.event_type for event in events]
-    inherited = tracks[0]
-    assert "LOW_CANDIDATE_INHERITED_LOST" in event_types
-    assert "LOW_CANDIDATE_MERGED" in event_types
-    assert "CONFIRM_LOW_ACTIVE" not in event_types
-    assert inherited.gid == 3
-    assert inherited.public_id == 3
-    assert inherited.state == TrackState.ACTIVE
-    assert inherited.last_seen == 15
-    assert inherited.misses == 0
-    assert len(tracks) == 1
-    active_boxes = updater.active_tracks_to_project_boxes(tracks)
-    assert [box["track_id"] for box in active_boxes] == [3]
-
-
-def test_low_candidate_inheritance_uses_low_history_velocity_for_lost_prediction():
-    updater = EvidenceStateUpdater(LowCandidateInheritHistoryVelocityConfig)
-    lost = EvidenceTrack(
-        gid=3,
-        public_id=3,
-        state=TrackState.LOST,
-        box=[120, 10, 130, 20],
-        velocity=[0.0, 0.0],
-        evidence_score=1.1,
-        hits=6,
-        misses=5,
-        age=15,
-        last_seen=5,
-        last_real_det_frame=5,
-        real_det_hits=6,
-        low_det_history=_low_history(1, [
-            [100, 10, 110, 20],
-            [105, 10, 115, 20],
-            [110, 10, 120, 20],
-            [115, 10, 125, 20],
-            [120, 10, 130, 20],
-        ]),
-        source_history=["low_det"] * 5,
-        class_id=2,
-        class_name="UAV",
-    )
-    low_candidate = EvidenceTrack(
-        gid=9,
-        state=TrackState.LOW_CANDIDATE,
-        box=[190, 10, 200, 20],
-        velocity=[5.0, 0.0],
-        evidence_score=1.8,
-        hits=4,
-        misses=0,
-        age=4,
-        last_seen=18,
-        last_real_det_frame=18,
-        real_det_hits=4,
-        low_det_history=_low_history(15, [
-            [175, 10, 185, 20],
-            [180, 10, 190, 20],
-            [185, 10, 195, 20],
-            [190, 10, 200, 20],
-        ]),
-        source_history=["low_det"] * 4,
-        class_id=2,
-        class_name="UAV",
-    )
-
-    tracks, events = updater.update_tracks(
-        [lost, low_candidate],
-        [_obs(19, source="low_det", score=0.35, box=[195, 10, 205, 20])],
-        frame_idx=19,
-    )
-
-    event_types = [event.event_type for event in events]
-    assert "LOW_CANDIDATE_INHERITED_LOST" in event_types
-    assert "CONFIRM_LOW_ACTIVE" not in event_types
-    assert len(tracks) == 1
-    assert tracks[0].gid == 3
-    assert tracks[0].public_id == 3
-    assert tracks[0].state == TrackState.ACTIVE
-
-
-def test_low_candidate_inheritance_tolerates_detector_class_drift_when_geometry_is_close():
-    updater = EvidenceStateUpdater(LowCandidateInheritClassDriftConfig)
-    lost = EvidenceTrack(
-        gid=3,
-        public_id=3,
-        state=TrackState.LOST,
-        box=[100, 100, 120, 120],
-        velocity=[1.0, 0.0],
-        evidence_score=1.1,
-        hits=6,
-        misses=4,
-        age=18,
-        last_seen=10,
-        last_real_det_frame=10,
-        real_det_hits=6,
-        class_id=0,
-        class_name="USV",
-    )
-    low_candidate = EvidenceTrack(
-        gid=9,
-        state=TrackState.LOW_CANDIDATE,
-        box=[103, 100, 123, 120],
-        velocity=[1.0, 0.0],
-        evidence_score=1.8,
-        hits=4,
-        misses=0,
-        age=4,
-        last_seen=14,
-        last_real_det_frame=14,
-        real_det_hits=4,
-        low_det_history=_low_history(11, [
-            [100, 100, 120, 120],
-            [101, 100, 121, 120],
-            [102, 100, 122, 120],
-            [103, 100, 123, 120],
-        ]),
-        source_history=["low_det"] * 4,
-        class_id=2,
-        class_name="UAV",
-    )
-
-    tracks, events = updater.update_tracks(
-        [lost, low_candidate],
-        [_obs(15, source="low_det", score=0.35, box=[104, 100, 124, 120])],
-        frame_idx=15,
-    )
-
-    event_types = [event.event_type for event in events]
-    assert "LOW_CANDIDATE_INHERITED_LOST" in event_types
-    assert len(tracks) == 1
-    assert tracks[0].public_id == 3
-    assert tracks[0].class_name == "UAV"
-
-
-def test_unstable_low_candidate_does_not_confirm_active():
-    updater = EvidenceStateUpdater(LowCandidateConfig)
-    tracks = []
-
-    boxes = [
-        [10, 10, 20, 20],
-        [11, 10, 21, 20],
-        [12, 10, 60, 60],
-        [13, 10, 23, 20],
-        [14, 10, 24, 20],
-    ]
-    for frame_idx, box in enumerate(boxes):
-        tracks, events = updater.update_tracks(
-            tracks,
-            [_obs(frame_idx, source="low_det", score=0.35, box=box)],
-            frame_idx=frame_idx,
-        )
-
-    assert tracks[0].state == TrackState.LOW_CANDIDATE
-    assert tracks[0].public_id is None
-    assert "CONFIRM_LOW_ACTIVE" not in [event.event_type for event in events]
+    assert [event.event_type for event in events] == ["CONFIRM_ACTIVE"]
 
 
 def test_low_detection_supports_active_without_refreshing_primary_box():
@@ -721,39 +453,8 @@ def test_low_detection_supports_active_without_refreshing_primary_box():
     assert tracks[0].real_det_hits == 5
     assert tracks[0].misses == 0
     assert tracks[0].last_real_det_box.tolist() == [45.0, 10.0, 65.0, 30.0]
-    assert tracks[0].low_det_history[-1]["box"] == [45.0, 10.0, 65.0, 30.0]
     assert "low_det" in tracks[0].source_history
     assert events == []
-
-
-def test_low_only_observation_near_active_uses_wider_spawn_suppression():
-    updater = EvidenceStateUpdater(LowSpawnSuppressConfig)
-    active = EvidenceTrack(
-        gid=1,
-        public_id=1,
-        state=TrackState.ACTIVE,
-        box=[100, 100, 160, 160],
-        velocity=[0.0, 0.0],
-        evidence_score=3.0,
-        hits=4,
-        misses=0,
-        age=4,
-        last_seen=4,
-        last_real_det_frame=4,
-        real_det_hits=4,
-        class_id=0,
-        class_name="USV",
-    )
-
-    tracks, events = updater.update_tracks(
-        [active],
-        [_obs(5, source="low_det", score=0.35, box=[205, 100, 265, 160], class_name="USV")],
-        frame_idx=5,
-    )
-
-    assert len([track for track in tracks if track.state == TrackState.LOW_CANDIDATE]) == 0
-    assert [event.event_type for event in events] == []
-    assert updater.last_spawn_suppression_debug["num_suppressed_spawn_groups"] == 1
 
 
 def test_one_frame_candidate_is_pruned_without_repeated_evidence():
@@ -939,7 +640,7 @@ def test_removed_guard_recovers_old_public_id_when_match_is_safe():
     assert "PREVENT_removed_ID_REUSE" not in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert recovered.public_id == 4
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert recovered.last_seen == 6
     assert recovered.retired_signature is None
     assert len(tracks) == 1
@@ -1011,7 +712,7 @@ def test_removed_guard_recovery_suppresses_second_group_matching_original_signat
 
     event_types = [event.event_type for event in events]
     assert "REMOVED_ID_RECOVERY_CANDIDATE" in event_types
-    assert "NEW_LOW_CANDIDATE" not in event_types
+    assert "NEW_CANDIDATE" not in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert [track.gid for track in tracks] == [9]
 
@@ -1061,10 +762,10 @@ def test_removed_guard_recovery_allows_distinct_nearby_same_frame_recoveries():
     recovery_events = [event for event in events if event.event_type == "REMOVED_ID_RECOVERY_CANDIDATE"]
     assert [event.gid for event in recovery_events] == [9, 10]
     assert "NEW_ID_CREATED" not in [event.event_type for event in events]
-    assert "NEW_LOW_CANDIDATE" not in [event.event_type for event in events]
+    assert "NEW_CANDIDATE" not in [event.event_type for event in events]
     assert [(track.gid, track.public_id, track.state) for track in tracks] == [
-        (9, 4, TrackState.LOW_CANDIDATE),
-        (10, 5, TrackState.LOW_CANDIDATE),
+        (9, 4, TrackState.CANDIDATE),
+        (10, 5, TrackState.CANDIDATE),
     ]
 
 
@@ -1097,7 +798,7 @@ def test_removed_guard_recovery_debug_survives_later_non_conflicting_spawn():
 
     event_types = [event.event_type for event in events]
     assert "REMOVED_ID_RECOVERY_CANDIDATE" in event_types
-    assert "NEW_LOW_CANDIDATE" in event_types
+    assert "NEW_CANDIDATE" in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert [track.gid for track in tracks] == [9, 10]
     assert updater.last_removed_guard_debug["num_recoveries"] == 1
@@ -1148,7 +849,7 @@ def test_removed_guard_recovers_nearest_signature_when_iou_ties_at_zero():
     recovered = next(track for track in tracks if track.gid == 10)
     assert recovered_event.gid == 10
     assert recovered.public_id == 5
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert next(track for track in tracks if track.gid == 9).state == TrackState.REMOVED
 
 
@@ -1181,7 +882,7 @@ def test_removed_guard_recovery_uses_wider_recovery_iou_gate():
     assert "REMOVED_ID_RECOVERY_CANDIDATE" in event_types
     assert "PREVENT_removed_ID_REUSE" not in event_types
     assert recovered.public_id == 4
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert len(tracks) == 1
 
 
@@ -1189,7 +890,7 @@ def test_removed_guard_recovery_ignores_full_new_candidate_pool():
     updater = EvidenceStateUpdater(SaturatedCandidateRecoveryConfig)
     candidate = EvidenceTrack(
         gid=3,
-        state=TrackState.LOW_CANDIDATE,
+        state=TrackState.CANDIDATE,
         box=[200, 200, 220, 220],
         evidence_score=1.0,
         hits=1,
@@ -1223,10 +924,10 @@ def test_removed_guard_recovery_ignores_full_new_candidate_pool():
     event_types = [event.event_type for event in events]
     recovered = next(track for track in tracks if track.gid == 9)
     assert "REMOVED_ID_RECOVERY_CANDIDATE" in event_types
-    assert "NEW_LOW_CANDIDATE" not in event_types
+    assert "NEW_CANDIDATE" not in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert recovered.public_id == 4
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert sorted(track.gid for track in tracks) == [3, 9]
 
 
@@ -1392,10 +1093,10 @@ def test_removed_guard_recovery_counts_against_later_spawn_budget():
     event_types = [event.event_type for event in events]
     recovered = next(track for track in tracks if track.gid == 9)
     assert "REMOVED_ID_RECOVERY_CANDIDATE" in event_types
-    assert "NEW_LOW_CANDIDATE" not in event_types
+    assert "NEW_CANDIDATE" not in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert recovered.public_id == 4
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert [track.gid for track in tracks] == [9]
 
 
@@ -1444,7 +1145,7 @@ def test_removed_guard_recovery_tries_next_conflict_after_class_mismatch():
     assert "PREVENT_removed_ID_REUSE" not in event_types
     assert "NEW_ID_CREATED" not in event_types
     assert recovered.public_id == 5
-    assert recovered.state == TrackState.LOW_CANDIDATE
+    assert recovered.state == TrackState.CANDIDATE
     assert next(track for track in tracks if track.gid == 9).state == TrackState.REMOVED
 
 
@@ -1541,7 +1242,7 @@ def test_removed_guard_keeps_new_id_when_recovery_signature_is_too_old():
 
     event_types = [event.event_type for event in events]
     assert "REMOVED_ID_RECOVERY_CANDIDATE" not in event_types
-    assert "NEW_LOW_CANDIDATE" in event_types
+    assert "NEW_CANDIDATE" in event_types
     assert tracks[0].gid == 10
     assert updater.last_removed_guard_debug["num_recent_signatures"] == 0
 

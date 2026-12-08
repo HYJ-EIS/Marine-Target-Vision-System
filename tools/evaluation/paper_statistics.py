@@ -541,9 +541,9 @@ def internal_statistics(log_root, gt, matches, births, length, sequence, method,
             if public_id is None:
                 public_id = event.get('new_public_id')
             group_id = event.get('group_id')
-            if kind in ('NEW_CANDIDATE', 'NEW_LOW_CANDIDATE') and gid is not None:
+            if kind == 'NEW_CANDIDATE' and gid is not None:
                 updates.setdefault(gid, group_gt.get(group_id))
-            if kind in ('CONFIRM_ACTIVE', 'CONFIRM_LOW_ACTIVE') and public_id is not None:
+            if kind == 'CONFIRM_ACTIVE' and public_id is not None:
                 if public_id not in confirmed and event.get('id_origin', 'new') != 'reused':
                     new_confirmations.append(event)
                 confirmed.add(public_id)
@@ -590,7 +590,7 @@ def internal_statistics(log_root, gt, matches, births, length, sequence, method,
         active_records = {record['gid']: record for record in states
                           if str(record.get('state_after', record.get('state', ''))).split('.')[-1].lower() == 'active'}
         for event in events:
-            if event.get('event_type') in ('CONFIRM_ACTIVE', 'CONFIRM_LOW_ACTIVE', 'LOST_REACQUIRED'):
+            if event.get('event_type') in ('CONFIRM_ACTIVE', 'LOST_REACQUIRED'):
                 active_records.setdefault(event['gid'], event)
         active_boxes = [box_record(record, gid) for gid, record in active_records.items()]
         for gi, _, _ in geometric_matching(gt.get(frame, []), active_boxes):

@@ -291,7 +291,6 @@ def test_run_speed_benchmark_applies_selected_msdc_variant(tmp_path, monkeypatch
                 "interval": Config.MSDC_REACQUIRE_INTERVAL,
                 "score": Config.MSDC_REACQUIRE_SCORE,
                 "debug": Config.MSDC_DEBUG_EVENTS,
-                "low_candidate": Config.MSDC_LOW_CANDIDATE_ENABLE,
                 "association": Config.MSDC_ASSOC_METHOD,
             }
         )
@@ -336,7 +335,6 @@ def test_run_speed_benchmark_applies_selected_msdc_variant(tmp_path, monkeypatch
     monkeypatch.setattr(Config, "MSDC_REACQUIRE_INTERVAL", 5, raising=False)
     monkeypatch.setattr(Config, "MSDC_REACQUIRE_SCORE", 1.5, raising=False)
     monkeypatch.setattr(Config, "MSDC_DEBUG_EVENTS", True, raising=False)
-    monkeypatch.setattr(Config, "MSDC_LOW_CANDIDATE_ENABLE", True, raising=False)
     monkeypatch.setattr(Config, "MSDC_ASSOC_METHOD", "greedy", raising=False)
 
     args = argparse.Namespace(
@@ -355,14 +353,12 @@ def test_run_speed_benchmark_applies_selected_msdc_variant(tmp_path, monkeypatch
             "interval": 1,
             "score": 1.0,
             "debug": False,
-            "low_candidate": False,
             "association": "greedy",
         }
     ]
     assert Config.MSDC_REACQUIRE_INTERVAL == 5
     assert Config.MSDC_REACQUIRE_SCORE == 1.5
     assert Config.MSDC_DEBUG_EVENTS is True
-    assert Config.MSDC_LOW_CANDIDATE_ENABLE is True
     assert Config.MSDC_ASSOC_METHOD == "greedy"
 
 
@@ -370,8 +366,6 @@ def test_gated_hungarian_speed_variant_matches_formal_v3_except_association():
     baseline = benchmark._config_overrides_for_variant("msdc_v3")
     hungarian = benchmark._config_overrides_for_variant("gated_hungarian")
 
-    assert baseline["MSDC_LOW_CANDIDATE_ENABLE"] is False
-    assert hungarian["MSDC_LOW_CANDIDATE_ENABLE"] is False
     assert baseline["MSDC_ASSOC_METHOD"] == "greedy"
     assert hungarian["MSDC_ASSOC_METHOD"] == "gated_hungarian"
     assert {
@@ -379,64 +373,6 @@ def test_gated_hungarian_speed_variant_matches_formal_v3_except_association():
     } == {
         key: value for key, value in hungarian.items() if key != "MSDC_ASSOC_METHOD"
     }
-
-
-def test_run_speed_benchmark_applies_pending_recovery_variant(tmp_path, monkeypatch):
-    from target_module.image_detect_module.config import Config
-
-    video = tmp_path / "input.mp4"
-    video.write_bytes(b"not a real video")
-    seen_config = []
-
-    def fake_run_tracker_benchmark(**kwargs):
-        seen_config.append(
-            {
-                "pending": Config.MSDC_PENDING_RECOVERY_ENABLE,
-                "frames": Config.MSDC_PENDING_RECOVERY_FRAMES,
-                "class_match": Config.MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH,
-            }
-        )
-        row = {field: "0" for field in SPEED_FIELDS}
-        row.update(
-            {
-                "run_id": kwargs["run_id"],
-                "commit_hash": kwargs["commit_hash"],
-                "video_path": str(kwargs["input_video"]),
-                "seq_name": kwargs["seq_name"],
-                "tracker": kwargs["tracker_type"],
-                "requested_frames": 0,
-                "processed_frames": 0,
-            }
-        )
-        return row
-
-    monkeypatch.setattr(benchmark, "_resolve_benchmark_input", lambda args: (video, "seq", "visible"))
-    monkeypatch.setattr(benchmark, "_run_tracker_benchmark", fake_run_tracker_benchmark)
-    monkeypatch.setattr(Config, "MSDC_PENDING_RECOVERY_ENABLE", False, raising=False)
-    monkeypatch.setattr(Config, "MSDC_PENDING_RECOVERY_FRAMES", 2, raising=False)
-    monkeypatch.setattr(Config, "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH", False, raising=False)
-
-    args = argparse.Namespace(
-        output_root=str(tmp_path / "out"),
-        run_id="pending-variant",
-        commit_hash="abc123",
-        frames=0,
-        trackers=["msdc_elt"],
-        progress_interval=0,
-        msdc_variant="pending_recovery_candidate",
-    )
-    benchmark.run_speed_benchmark(args)
-
-    assert seen_config == [
-        {
-            "pending": True,
-            "frames": 1,
-            "class_match": True,
-        }
-    ]
-    assert Config.MSDC_PENDING_RECOVERY_ENABLE is False
-    assert Config.MSDC_PENDING_RECOVERY_FRAMES == 2
-    assert Config.MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH is False
 
 
 def test_run_speed_benchmark_applies_msdc_env_json_after_variant(tmp_path, monkeypatch):

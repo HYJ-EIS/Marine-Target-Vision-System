@@ -166,55 +166,49 @@
     input: unmatched track
     output: misses++, evidence_score decay
 
-24. low-candidate inheritance
-    file: target_module/image_detect_module/utils/evidence_state.py
-    function: _resolve_low_candidate_inheritance()
-    input: LOW_CANDIDATE tracks, LOST tracks
-    output: inheritance events
-
-25. state transition
+24. state transition
     file: target_module/image_detect_module/utils/evidence_state.py
     function: _transition_track()
     input: track, frame_idx, matched_real, reacquire_score
     output: LifecycleEvent[]
 
-26. state write
+25. state write
     file: target_module/image_detect_module/utils/evidence_state.py
     function: _set_state()
     line: track.state = to_state
     output: updated track.state
 
-27. new candidate spawn
+26. new candidate spawn
     file: target_module/image_detect_module/utils/evidence_state.py
     function: spawn_candidates()
     input: unmatched observation groups
     output: new EvidenceTrack[]
 
-28. removed track pruning
+27. removed track pruning
     file: target_module/image_detect_module/utils/evidence_state.py
     function: _prune_stale_removed_tracks()
     input: tracks
     output: pruned tracks
 
-29. track cap enforcement
+28. track cap enforcement
     file: target_module/image_detect_module/utils/evidence_state.py
     function: _enforce_track_caps()
     input: tracks
     output: capped tracks
 
-30. output conversion
+29. output conversion
     file: target_module/image_detect_module/utils/lifecycle_tracker.py
     function: _tracks_to_output_boxes()
     input: self.tracks
     output: active_boxes
 
-31. active track to output box
+30. active track to output box
     file: target_module/image_detect_module/utils/lifecycle_tracker.py
     function: _track_to_output_box()
     input: ACTIVE EvidenceTrack
     output: project output box
 
-32. xyxy to project output
+31. xyxy to project output
     file: target_module/image_detect_module/utils/msdc_types.py
     function: xyxy_to_project_box()
     output:
@@ -231,25 +225,25 @@
       lifecycle_state
       real_det_age
 
-33. output NMS
+32. output NMS
     file: target_module/image_detect_module/utils/lifecycle_tracker.py
     function: _nms_output_boxes()
     input: active_boxes
     output: deduplicated active_boxes
 
-34. tracker output return
+33. tracker output return
     file: target_module/image_detect_module/utils/lifecycle_tracker.py
     function: MSDCLifecycleTracker.update()
     line: return output_boxes
     output: tracked_boxes
 
-35. video_main receives output
+34. video_main receives output
     file: video_main.py
     function: _update_result_tracking_for_frame()
     line: result["data"]["boxes"] = tracked_boxes
     output: result.data.boxes
 
-36. visualization / video output
+35. visualization / video output
     file: video_main.py
     function: main()
     input: tracked_boxes

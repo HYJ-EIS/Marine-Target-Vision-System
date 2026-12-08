@@ -32,14 +32,14 @@ conda run -n ship_detect python <script> ...
 - `msdc_dataset_benchmark.py`：解析双单序列标注数据集，编排 MOT 导出、TrackEval、诊断和可选可视化
 - `detection_replay_benchmark.py`：先缓存 high/low detector 输出，再回放给 baseline 与 MS-DC-ELT，保证主实验和消融使用同一 detector 输入；新 MOT 在第 8 列保存统一的一基预测类别，评测要求同类才能匹配；可视化优先显示 MOT 中的预测类别，旧无类别视频预览才从缓存取类别并可跳过已完整产物以恢复中断 run。
 - `msdc_speed_benchmark.py`：在不渲染、不发 MQ、不跑 TrackEval 的条件下，对官方 OC-SORT、官方 BoT-SORT、ByteTrack 和 MS-DC-ELT 做固定帧数速度统计
-- `msdc_diagnostic_metrics.py`：汇总 low_candidate、inherit、reacquire、fragmentation 和 track break 诊断指标。
+- `msdc_diagnostic_metrics.py`：汇总 reacquire、fragmentation 和 track break 诊断指标。
 - `msdc_experiment_summary.py`：把 TrackEval summary、速度、敏感性、slice、诊断结果和输出路径汇总为论文实验 CSV 与 Markdown 报告；缺失的可选源文件只写 `status=missing`/`failure=<path>`，不补造指标。
 - `msdc_slice_eval.py`：从 per-GT diagnostics 生成短时漏检/低置信片段切片清单。
 - `msdc_sensitivity_matrix.py`：输出 v3 超参数敏感性扫描矩阵。
 - `validate_msdc_formal_run.py`：校验正式 run 的 MOT、TrackEval、诊断、slice、速度、敏感性和 summary/manifest 产物
 - `run_msdc_paper_experiments.py`：编排 MS-DC-ELT 论文第一阶段 main、ablation、slice、speed、sensitivity 与 summary/validation 流程；默认只打印计划命令，正式运行需显式传 `--run-formal`
 
-formal v3 完成标准：`summary/` 必须物化 `main_results.csv`、`ablation_results.csv`、`speed_results.csv`、`sensitivity_results.csv`、`slice_metrics.csv`、`diagnostic_results.csv` 和 `path_manifest.csv`。`ablation_results.csv` 必须包含 `variant_key`，run 内必须存在 `**/effective_config/*.json`；`sensitivity_results.csv` 来自 `sensitivity/sensitivity_metrics/eval/motchallenge_summary.csv` 且保留每个 sensitivity point 的真实指标；`slice_metrics.csv` 来自 `slice/slice_metrics/slice_metrics.csv`；`diagnostic_results.csv` 来自 `msdc_diagnostic_summary.csv`，并包含 low_candidate、reacquire、inherit 的 denominators/opportunities 字段及对应成功/错误/歧义计数。removed-ID recovery 字段包括 `removed_recovery_attempts`、`removed_recovery_success`、`removed_recovery_success_rate` 和 `removed_guard_fallback_new_id`；attempts 统计 `REMOVED_ID_RECOVERY_CANDIDATE` 事件加 `PREVENT_removed_ID_REUSE` 回退机会，success 只统计恢复到非空旧 `public_id` 的 `REMOVED_ID_RECOVERY_CANDIDATE` 事件，未带 `public_id` 的 track-only recovery 只计入 attempts，fallback new-id 只统计 `reason=removed_guard_conflict_new_gid` 的 `NEW_ID_CREATED` 事件。removed guard/recovery 相关配置包括 `MSDC_REMOVED_GUARD_IOU_THRESH`、`MSDC_REMOVED_GUARD_CENTER_DIST` 和 `MSDC_REMOVED_RECOVERY_*` 环境变量。
+formal v3 完成标准：`summary/` 必须物化 `main_results.csv`、`ablation_results.csv`、`speed_results.csv`、`sensitivity_results.csv`、`slice_metrics.csv`、`diagnostic_results.csv` 和 `path_manifest.csv`。`ablation_results.csv` 必须包含 `variant_key`，run 内必须存在 `**/effective_config/*.json`；`sensitivity_results.csv` 来自 `sensitivity/sensitivity_metrics/eval/motchallenge_summary.csv` 且保留每个 sensitivity point 的真实指标；`slice_metrics.csv` 来自 `slice/slice_metrics/slice_metrics.csv`；`diagnostic_results.csv` 来自 `msdc_diagnostic_summary.csv`，并记录重获的尝试数、机会数和成功数。removed-ID recovery 字段包括 `removed_recovery_attempts`、`removed_recovery_success`、`removed_recovery_success_rate` 和 `removed_guard_fallback_new_id`；attempts 统计 `REMOVED_ID_RECOVERY_CANDIDATE` 事件加 `PREVENT_removed_ID_REUSE` 回退机会，success 只统计恢复到非空旧 `public_id` 的 `REMOVED_ID_RECOVERY_CANDIDATE` 事件，未带 `public_id` 的 track-only recovery 只计入 attempts，fallback new-id 只统计 `reason=removed_guard_conflict_new_gid` 的 `NEW_ID_CREATED` 事件。removed guard/recovery 相关配置包括 `MSDC_REMOVED_GUARD_IOU_THRESH`、`MSDC_REMOVED_GUARD_CENTER_DIST` 和 `MSDC_REMOVED_RECOVERY_*` 环境变量。
 
 ## tests
 

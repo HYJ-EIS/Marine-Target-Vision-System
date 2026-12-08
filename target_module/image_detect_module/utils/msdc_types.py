@@ -15,7 +15,6 @@ import numpy as np
 
 
 class TrackState(Enum):
-    LOW_CANDIDATE = "low_candidate"
     CANDIDATE = "candidate"
     ACTIVE = "active"
     LOST = "lost"
@@ -149,7 +148,6 @@ class EvidenceTrack:
     last_real_det_frame: int = -1
     real_det_hits: int = 0
     last_real_det_box: Any = None
-    low_det_history: list[dict] = field(default_factory=list)
     source_history: list[str] = field(default_factory=list)
     retired_signature: Any = None
     pending_recovery: dict = field(default_factory=dict)
@@ -226,7 +224,6 @@ def track_to_dict(track: EvidenceTrack) -> dict:
         "last_real_det_frame": int(track.last_real_det_frame),
         "real_det_hits": int(track.real_det_hits),
         "last_real_det_box": None if track.last_real_det_box is None else _box_list(track.last_real_det_box),
-        "low_det_history": _json_safe(track.low_det_history),
         "source_history": [str(source) for source in track.source_history],
         "retired_signature": _json_safe(track.retired_signature),
         "pending_recovery": _json_safe(track.pending_recovery),

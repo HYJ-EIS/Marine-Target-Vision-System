@@ -189,7 +189,7 @@ def test_box_conversion_helpers_preserve_coordinates_and_clip_size():
 
 
 def test_track_states_are_constrained_to_expected_values():
-    assert {state.value for state in TrackState} == {"low_candidate", "candidate", "active", "lost", "removed"}
+    assert {state.value for state in TrackState} == {"candidate", "active", "lost", "removed"}
 
     obs = Observation(
         box=[0, 0, 1, 1],

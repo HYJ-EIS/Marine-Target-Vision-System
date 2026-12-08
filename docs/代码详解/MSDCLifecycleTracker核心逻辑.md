@@ -1,11 +1,10 @@
 ## 1. 核心状态定义 (States)
 
-跟踪器包含以下 5 种核心状态及其流转含义：
+跟踪器包含以下 4 种核心状态及其流转含义：
 
-- **`LOW_CANDIDATE`**：由 `low_det`（低置信度检测）生成、未确认、等待低阈值时序确认，或继承 `LOST` 状态的 `public_id`。
-- **`CANDIDATE`**：由 `high_det`（高置信度检测）或非 low-only 观测生成、未确认、等待证据确认。
+- **`CANDIDATE`**：由 `high_det`（高置信度检测）或达到生成阈值的 `low_det` 观测生成、未确认、等待证据确认。
 - **`ACTIVE`**：已确认的轨迹；分配了 `public_id`；默认情况下**唯一可输出**的状态。
-- **`LOST`**：`ACTIVE` 状态超过丢失容忍度（missing patience）后进入；保留该状态用于重新捕获（reacquire）或供 `LOW_CANDIDATE` 继承。
+- **`LOST`**：`ACTIVE` 状态超过丢失容忍度（missing patience）后进入；保留该状态用于重新捕获（reacquire）。
 - **`REMOVED`**：剪枝、超时、合并或达到容量上限被淘汰后的退休状态；不再参与普通的关联和输出。
 
 ## 2. 状态分配逻辑 (Assign State)
@@ -88,13 +87,7 @@ return CANDIDATE
 
 | **起始状态**        | **目标状态**        | **触发事件 (Event)**       | **转移条件 (Condition)**                                         |
 | --------------- | --------------- | ---------------------- | ------------------------------------------------------------ |
-| `null`          | `LOW_CANDIDATE` | `NEW_LOW_CANDIDATE`    | 未匹配组可生成轨迹；`ENABLE=true`；无 `high_det`；`low_det` 分数 $\ge$ 生成阈值 |
-| `null`          | `CANDIDATE`     | `NEW_CANDIDATE`        | 未匹配组可生成轨迹；含 `high_det` 或 `low_det` 分数 $\ge$ 生成阈值；非低置信候选      |
-| `LOW_CANDIDATE` | `ACTIVE`        | `CONFIRM_LOW_ACTIVE`   | 满足低置信度候选确认条件（详见后文）                                           |
-| `LOW_CANDIDATE` | `REMOVED`       | `PRUNED_LOW_CANDIDATE` | 存活 $>1$ 帧 且 (连续丢失超标 或 存活期超标 或 证据分 $<$ 剪枝阈值)                  |
-| `LOW_CANDIDATE` | `REMOVED`       | `ACTIVE_CONFLICT`      | 候选轨迹与已有的 `ACTIVE` 轨迹在空间上发生冲突/重叠                              |
-| `LOW_CANDIDATE` | `REMOVED`       | `MERGED`               | 合并到 `LOST` 轨迹中                                               |
-| `LOST`          | `ACTIVE`        | `INHERITED_LOST`       | `LOW_CANDIDATE` 匹配到 `LOST`；`inherit_score` $\ge$ 继承阈值        |
+| `null`          | `CANDIDATE`     | `NEW_CANDIDATE`        | 未匹配组可生成轨迹；含 `high_det` 或 `low_det` 分数 $\ge$ 生成阈值      |
 | `CANDIDATE`     | `ACTIVE`        | `CONFIRM_ACTIVE`       | 确认就绪；匹配成功；状态分配返回 `ACTIVE`                                    |
 | `CANDIDATE`     | `REMOVED`       | `PRUNED_CANDIDATE`     | 存活 $>1$ 帧 且 (存活期超限 或 证据分 $<$ 剪枝阈值)                           |
 | `ACTIVE`        | `LOST`          | `ACTIVE_TO_LOST`       | 丢失次数 $>$ 容忍度 且 状态分配返回 `LOST`                                 |
@@ -104,21 +97,10 @@ return CANDIDATE
 
 ## 4. 确认条件细节 (Confirm Conditions)
 
-### 4.1 低置信度候选确认条件 (`LOW_CANDIDATE` -> `ACTIVE`)
-
-必须**同时满足**以下 6 项条件：
-
-1. `MSDC_LOW_CANDIDATE_ENABLE = true`
-2. `misses <= MSDC_LOW_CONFIRM_MAX_MISSES`
-3. 观测窗口内的命中次数：`count(history) >= MIN_HITS`
-4. 历史平均分数：`avg(score) >= MIN_AVG_SCORE`
-5. 面积突变限制：`max(area) / min(area) <= MAX_AREA_CHANGE`
-6. 若历史长度 $\ge 4$：最大中心步长受限（防止漂移过大）。
-
-### 4.2 候选就绪确认条件 (`CANDIDATE` -> 准备 `ACTIVE`)
+### 候选就绪确认条件 (`CANDIDATE` -> 准备 `ACTIVE`)
 
 必须**同时满足**以下条件：
-1. 证据分：`evidence_score >= MSDC_CONFIRM_SCORE`
+1. 证据分：`evidence_score > MSDC_CANDIDATE_CONFIRM_SCORE`
 2. 命中数：`hits >= MSDC_CONFIRM_MIN_HITS`
 3. 若要求真实检测：`real_det_hits >= MIN_REAL_DET_HITS`
 4. 若要求高置信度检测：`source_history` 必须包含 `high_det`
@@ -139,7 +121,7 @@ return CANDIDATE
 - **身份与状态：** `gid`, `public_id`, `state`
 - **运动与几何：** `box`, `velocity`
 - **生命周期统计：** `evidence_score`, `hits`, `misses`, `age`, `last_seen`
-- **历史追溯：** `low_det_history`, `source_history`, `last_real_det_box`
+- **历史追溯：** `source_history`, `last_real_det_box`
 - **`LifecycleEvent` (生命周期流转记录)**
 - 记录轨迹从 `from_state` 变为 `to_state` 的时间点、触发原因及上下文环境。
 - **`output_box` (输出格式)**

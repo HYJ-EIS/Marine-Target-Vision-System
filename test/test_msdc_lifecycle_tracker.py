@@ -31,14 +31,6 @@ class CandidateOutputConfig(LifecycleTestConfig):
     MSDC_OUTPUT_CANDIDATES = True
 
 
-class LowCandidateLifecycleConfig(CandidateOutputConfig):
-    MSDC_LOW_CANDIDATE_ENABLE = True
-    MSDC_LOW_SPAWN_MIN_CONF = 0.30
-    MSDC_LOW_CONFIRM_MIN_HITS = 5
-    MSDC_LOW_CONFIRM_WINDOW = 8
-    MSDC_LOW_CONFIRM_MIN_AVG_SCORE = 0.22
-
-
 class ReacquireLifecycleConfig(LifecycleTestConfig):
     MSDC_LOST_MAX_AGE = 10
     MSDC_REACQUIRE_INTERVAL = 5
@@ -46,7 +38,6 @@ class ReacquireLifecycleConfig(LifecycleTestConfig):
 
 
 class LowObservationBudgetConfig(LifecycleTestConfig):
-    MSDC_LOW_CANDIDATE_ENABLE = True
     MSDC_LOW_OBS_TOPK = 2
     MSDC_LOW_OBS_GLOBAL_TOPK = 2
     MSDC_LOW_OBS_MAX_PER_FRAME = 2
@@ -55,7 +46,6 @@ class LowObservationBudgetConfig(LifecycleTestConfig):
 
 
 class LowObservationProximityConfig(LifecycleTestConfig):
-    MSDC_LOW_CANDIDATE_ENABLE = True
     MSDC_LOW_OBS_TOPK = 10
     MSDC_LOW_OBS_GLOBAL_TOPK = 10
     MSDC_LOW_OBS_MAX_PER_FRAME = 10
@@ -68,7 +58,6 @@ class LowObservationProximityConfig(LifecycleTestConfig):
 
 
 class LowObservationNearestConfig(LifecycleTestConfig):
-    MSDC_LOW_CANDIDATE_ENABLE = True
     MSDC_LOW_OBS_TOPK = 1
     MSDC_LOW_OBS_GLOBAL_TOPK = 1
     MSDC_LOW_OBS_MAX_PER_FRAME = 4
@@ -173,8 +162,8 @@ def test_lifecycle_tracker_can_output_candidates_for_debug(tmp_path):
     assert outputs[0]["class"] == "UAV"
 
 
-def test_lifecycle_tracker_does_not_output_hidden_low_candidates_for_debug(tmp_path):
-    tracker = MSDCLifecycleTracker(config=LowCandidateLifecycleConfig, debug_dir=tmp_path)
+def test_lifecycle_tracker_counts_low_only_birth_as_candidate(tmp_path):
+    tracker = MSDCLifecycleTracker(config=CandidateOutputConfig, debug_dir=tmp_path)
 
     outputs = tracker.update(
         frame=_frame(),
@@ -184,12 +173,12 @@ def test_lifecycle_tracker_does_not_output_hidden_low_candidates_for_debug(tmp_p
         low_boxes=[_box(confidence=0.35)],
     )
 
-    assert outputs == []
-    assert tracker.tracks[0].state == TrackState.LOW_CANDIDATE
+    assert [box["lifecycle_state"] for box in outputs] == ["candidate"]
+    assert tracker.tracks[0].state == TrackState.CANDIDATE
     frames = _jsonl(tmp_path / "msdc_tracks.jsonl")
-    assert frames[-1]["low_candidate_track_count"] == 1
+    assert frames[-1]["candidate_track_count"] == 1
     pool_stats = _jsonl(tmp_path / "candidate_pool_stats.jsonl")
-    assert pool_stats[-1]["low_candidate_track_count"] == 1
+    assert pool_stats[-1]["candidate_track_count"] == 1
 
 
 def test_lifecycle_tracker_limits_low_only_observations_before_tracker_update(tmp_path):

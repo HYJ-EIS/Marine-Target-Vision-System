@@ -12,18 +12,9 @@ from tools.evaluation.validate_msdc_formal_run import REQUIRED_SPEED, validate_r
 
 
 REQUIRED_DIAGNOSTIC_FIELDS = [
-    "low_candidate_created",
-    "low_candidate_confirmed",
-    "low_candidate_precision",
-    "low_candidate_opportunities",
-    "low_candidate_recall",
     "reacquire_attempts",
     "reacquire_opportunities",
     "reacquire_success",
-    "inherit_opportunities",
-    "inherit_correct",
-    "inherit_wrong",
-    "inherit_ambiguous",
     "removed_recovery_attempts",
     "removed_recovery_success",
     "removed_recovery_success_rate",
@@ -120,7 +111,7 @@ def _make_valid_run(root):
     effective_config_dir = root / "main/main_full/effective_config"
     effective_config_dir.mkdir(parents=True)
     (effective_config_dir / "msdc_elt.json").write_text(
-        json.dumps({"tracker": "msdc_elt", "MSDC_LOW_CANDIDATE_ENABLE": "1"}) + "\n",
+        json.dumps({"tracker": "msdc_elt", "MSDC_OUTPUT_NMS_ENABLE": "1"}) + "\n",
         encoding="utf-8",
     )
     _write_csv(

@@ -142,19 +142,19 @@ MS-DC-ELT 主要文件：
 | `utils/evidence_state.py` | evidence score、candidate 确认和轨迹状态更新 |
 | `utils/msdc_types.py` | MS-DC 内部数据结构 |
 
-`msdc_v3` 默认关闭 low candidate 的新轨迹生成，但保留 low observation 对已有轨迹的关联与重获；direct reacquire、removed-ID recovery、output NMS 和 low observation Top-K 预算仍默认启用。`low_candidate_on` 用于重新开启 low candidate；`no_low_candidate` 仅作为历史命令/报告的兼容别名。`pending_recovery_candidate`、`removed_recovery_off`、`reacquire_every_frame_low_score` 等是消融/对比变体，不是默认主变体。
+新轨迹统一进入 `CANDIDATE`。未匹配的低分观测达到 `MSDC_LOW_SPAWN_MIN_CONF` 后可以生成普通候选。V3 默认要求候选的观测历史包含高分检测才可确认。低分观测也用于已有轨迹的关联与重获，仍受 low observation Top-K 预算约束。
 
 正式 v3 的参数统一在 `target_module/image_detect_module/config.py` 修改（2026-10-12 迁移）：
 
 - 公共参数修改 `Config.MSDC_*`，例如 `MSDC_OUTPUT_MIN_BOX_SIZE=5`；v3 自动继承，不再由 replay 脚本中的重复参数表覆盖。
-- 仅供 v3 使用的差异修改文件末尾 `MSDC_V3_OVERRIDES`：目前为 `MSDC_LOW_CANDIDATE_ENABLE=False`、`MSDC_DEBUG_EVENTS=True`，以及 ACTIVE/LOST/CANDIDATE/LOW_CANDIDATE/TOTAL 容量 `128/64/64/48/256`。也可在此加入已有 `MSDC_*` 字段，使其仅在 v3 中采用指定值；未知字段会报错。
+- 仅供 v3 使用的差异修改文件末尾 `MSDC_V3_OVERRIDES`：目前为 `MSDC_DEBUG_EVENTS=True`，以及 ACTIVE/LOST/CANDIDATE/TOTAL 容量 `128/64/64/256`。也可在此加入已有 `MSDC_*` 字段，使其仅在 v3 中采用指定值；未知字段会报错。
 - 启动时由基础 Config 加上 v3 overrides 生成完整 `MSDC_V3_CONFIG` 和环境变量格式的 `FORMAL_V3_ENV`。消融、replay、速度测试、敏感性分析和单目标预标注均读取同一来源。修改配置文件后需重启进程。
 - 优先级为：基础 Config（含启动时环境变量）→ `MSDC_V3_OVERRIDES` → 消融/显式实验覆盖。启动后临时修改 Config 或环境变量不会污染已生成的正式配置快照。纯速度测试仍按既有计时约定关闭诊断日志。
 - 导出子进程会接收完整配置；`Config` 加载时也读取此前采用字面值定义的 `MSDC_*` 环境变量，确保公共参数和 v3 专用覆盖在子进程中一致。普通入口未选择 v3 时继续使用基础 Config。
 
-迁移前后已核对全部 15 个现有变体的有效配置，数值一致；本次配置迁移未重新执行正式评测。
+正式主变体使用 `msdc_v3`，可选消融以 `tools/experiments/run_msdc_ablation.py` 的 `--variants` 选项为准。
 
-普通关联门控诊断可运行 `conda run --no-capture-output -n ship_detect python tools/evaluation/association_gate_analysis.py --run-root <含检测缓存及历史轨迹日志的统一评测目录> --output <新的分析目录>`。脚本复用高低阈值检测缓存及当前 v3 配置，调用统一 tracking update，不运行检测、视频解码或可视化，不作为正式 benchmark。当前 lifecycle 不读取图像像素，因此回放使用相同尺寸的空白数组；逐帧将内部轨迹快照与历史日志比较。统计单位是普通关联中的“预测轨迹框—合并观测框”候选对，包含 CANDIDATE/LOW_CANDIDATE/ACTIVE，不包含 LOST 重获、removed-ID recovery 等独立门控。另统计每帧去重后的观测组及最终选中的匹配，避免把候选对数量误认为原始检测框数量。
+普通关联门控诊断可运行 `conda run --no-capture-output -n ship_detect python tools/evaluation/association_gate_analysis.py --run-root <含检测缓存及历史轨迹日志的统一评测目录> --output <新的分析目录>`。脚本复用高低阈值检测缓存及当前 v3 配置，调用统一 tracking update，不运行检测、视频解码或可视化，不作为正式 benchmark。当前 lifecycle 不读取图像像素，因此回放使用相同尺寸的空白数组；逐帧将内部轨迹快照与历史日志比较。统计单位是普通关联中的“预测轨迹框—合并观测框”候选对，包含 CANDIDATE/ACTIVE，不包含 LOST 重获、removed-ID recovery 等独立门控。另统计每帧去重后的观测组及最终选中的匹配，避免把候选对数量误认为原始检测框数量。
 
 2026-10-12 对四个剧烈摇晃数据集的诊断结果位于 `results/association_gate_analysis/20261012_163100/`。完整回放 24,594 帧，内部轨迹快照与 2026-09-30 日志全部一致（本次最小输出尺寸为 5，历史为 12，不影响内部关联状态）。普通关联测试 17,345 对，16,725 对通过：同时满足 IoU≥0.2 与中心距离≤80 像素的 15,495 对（92.65%），仅中心距离满足的 1,230 对（7.35%），仅 IoU 满足的 0 对；另有 620 对均不满足。四个序列的“同时满足/仅中心距离满足”分别为 08：277/9，09：398/0，KM2：9349/576，on_sea：5471/645。满足 IoU 的候选最大中心距离为 20.30 像素。
 
@@ -162,7 +162,7 @@ MS-DC-ELT 主要文件：
 
 核心关联由 `MSDC_ASSOC_METHOD` 控制：`msdc_v3` 固定使用原有 `greedy` 匹配；`gated_hungarian` 复用相同的 IoU/中心距离门控和组合分数，并在门控后的代价矩阵上执行匈牙利匹配。可通过 replay 入口使用 `--variants msdc_v3 gated_hungarian` 在同一检测缓存上比较两者。
 
-速度评测的 `--msdc-variant` 会应用该变体的 `FORMAL_V3_ENV`；除计时阶段关闭 `MSDC_DEBUG_EVENTS` 以排除诊断写盘外，low candidate、重获、removed-ID 恢复及关联方式等配置与 replay 指标评测一致。
+速度评测的 `--msdc-variant` 会应用该变体的 `FORMAL_V3_ENV`；除计时阶段关闭 `MSDC_DEBUG_EVENTS` 以排除诊断写盘外，重获、removed-ID 恢复及关联方式等配置与 replay 指标评测一致。
 `speed_results.csv` 和逐帧 `speed_timings.jsonl` 同时记录 `variant` 与 `association_method`，用于区分同为 `msdc_elt` 的速度结果。
 
 统一全视频评测可通过 `tools/evaluation/run_unified_comparison.py --dataset-root <数据集目录> --run-root <新的时间戳目录> --msdc-variant msdc_v3` 明确加载当前正式变体；其他方法保持当前 Config。四方法共享一次独立推理生成的低阈值缓存和原样复制的 GT，全部帧参与评测，MOT 可视化写入本次 run 的 `visualizations/`。`run_metadata.json` 记录 tracker 名称映射与配置。replay 计时将 MSDC 的实测 `debug_s`（诊断生成/写盘）从 update 墙钟时间扣除并归入 `write_export`；逐帧 `.frames.jsonl` 保留原始 update、诊断与纯跟踪时间。总体时间仍包含诊断、检测、读取、跟踪、渲染和导出。汇总器按实际序列数和 tracker 名称输出，不复用历史 run 的参数或标注来源结论。
@@ -256,7 +256,7 @@ conda run -n ship_detect python tools/evaluation/validate_msdc_formal_run.py --r
 | `tools/evaluation/detection_replay_benchmark.py` | 回放 high/low detection cache 并生成 tracker 指标 |
 | `tools/evaluation/msdc_dataset_benchmark.py` | 数据集级 benchmark 编排，主要用于 smoke/辅助流程 |
 | `tools/evaluation/msdc_speed_benchmark.py` | 无渲染速度与分阶段耗时评测 |
-| `tools/evaluation/msdc_diagnostic_metrics.py` | 汇总 low candidate、inherit、reacquire、removed recovery 和 fragmentation 诊断指标 |
+| `tools/evaluation/msdc_diagnostic_metrics.py` | 汇总 reacquire、removed recovery 和 fragmentation 诊断指标 |
 | `tools/evaluation/msdc_slice_eval.py` | 从 per-GT diagnostics 生成短漏检 slice manifest |
 | `tools/evaluation/msdc_slice_metrics.py` | 基于 slice manifest 裁剪 MOT txt 并计算 slice 指标 |
 | `tools/evaluation/msdc_sensitivity_matrix.py` | 生成 MS-DC-ELT 动态超参数敏感性矩阵 |

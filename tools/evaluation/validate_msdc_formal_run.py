@@ -32,18 +32,9 @@ REQUIRED_SPEED = [
     "mean_write_ms",
 ]
 REQUIRED_DIAGNOSTIC_SUMMARY_FIELDS = [
-    "low_candidate_created",
-    "low_candidate_confirmed",
-    "low_candidate_precision",
-    "low_candidate_opportunities",
-    "low_candidate_recall",
     "reacquire_attempts",
     "reacquire_opportunities",
     "reacquire_success",
-    "inherit_opportunities",
-    "inherit_correct",
-    "inherit_wrong",
-    "inherit_ambiguous",
     "removed_recovery_attempts",
     "removed_recovery_success",
     "removed_recovery_success_rate",

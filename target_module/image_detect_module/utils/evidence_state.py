@@ -161,7 +161,6 @@ class EvidenceStateUpdater:
         self.next_gid = 1
         self.next_public_id = 1
         self.last_reacquire_debug = self._empty_reacquire_debug()
-        self.last_low_inherit_debug = self._empty_low_inherit_debug()
         self.last_removed_guard_debug = self._empty_removed_guard_debug()
         self.last_spawn_suppression_debug = self._empty_spawn_suppression_debug()
         self._removed_guard_cache_key = None
@@ -199,7 +198,6 @@ class EvidenceStateUpdater:
         self._ensure_next_public_id(tracks)
 
         self.last_reacquire_debug = self._empty_reacquire_debug(frame_idx)
-        self.last_low_inherit_debug = self._empty_low_inherit_debug(frame_idx)
         self.last_removed_guard_debug = self._empty_removed_guard_debug()
         self.last_spawn_suppression_debug = self._empty_spawn_suppression_debug(frame_idx)
         self._removed_guard_cache_key = None
@@ -210,7 +208,7 @@ class EvidenceStateUpdater:
         normal_track_indices = [
             idx
             for idx, track in enumerate(tracks)
-            if _as_state(track.state) in {TrackState.LOW_CANDIDATE, TrackState.CANDIDATE, TrackState.ACTIVE}
+            if _as_state(track.state) in {TrackState.CANDIDATE, TrackState.ACTIVE}
         ]
         matches, unmatched_track_indices, unmatched_group_indices = self.associate_tracks_to_observations(
             tracks,
@@ -270,8 +268,6 @@ class EvidenceStateUpdater:
             if _as_state(track.state) == TrackState.REMOVED:
                 continue
             self._apply_negative_evidence(track)
-
-        events.extend(self._resolve_low_candidate_inheritance(tracks, frame_idx))
 
         for idx, track in enumerate(tracks):
             matched_group = next((group_idx for track_idx, group_idx in matches if track_idx == idx), None)
@@ -625,7 +621,7 @@ class EvidenceStateUpdater:
         active_candidates = sum(
             1
             for track in existing_tracks
-            if _as_state(track.state) in {TrackState.LOW_CANDIDATE, TrackState.CANDIDATE}
+            if _as_state(track.state) == TrackState.CANDIDATE
         )
         max_candidates = int(self._cfg("MSDC_MAX_CANDIDATES", 64))
 
@@ -702,10 +698,9 @@ class EvidenceStateUpdater:
             gid = self.next_gid
             self.next_gid += 1
             real_det_hits = 1 if self._group_has_real_detection(group) else 0
-            state = TrackState.LOW_CANDIDATE if self._group_should_spawn_low_candidate(group) else TrackState.CANDIDATE
             track = EvidenceTrack(
                 gid=gid,
-                state=state,
+                state=TrackState.CANDIDATE,
                 box=group.box,
                 velocity=[0.0, 0.0],
                 evidence_score=evidence_score,
@@ -716,7 +711,6 @@ class EvidenceStateUpdater:
                 last_real_det_frame=int(frame_idx) if real_det_hits else -1,
                 real_det_hits=real_det_hits,
                 last_real_det_box=group.box.copy() if real_det_hits else None,
-                low_det_history=self._low_history_from_group(group, frame_idx),
                 source_history=list(group.source_history),
                 class_id=int(group.class_id),
                 class_name=str(group.class_name),
@@ -734,7 +728,7 @@ class EvidenceStateUpdater:
                     track=track,
                     event_type="NEW_ID_CREATED",
                     from_state=None,
-                    to_state=state,
+                    to_state=track.state,
                     reason="removed_guard_conflict_new_gid",
                     extra={
                         "blocked_gid": int(removed_conflict["removed_gid"]),
@@ -746,9 +740,9 @@ class EvidenceStateUpdater:
             events.append(self._make_event(
                 frame_idx=frame_idx,
                 track=track,
-                event_type="NEW_LOW_CANDIDATE" if state == TrackState.LOW_CANDIDATE else "NEW_CANDIDATE",
+                event_type="NEW_CANDIDATE",
                 from_state=None,
-                to_state=state,
+                to_state=track.state,
                 reason="spawn_from_observation",
             ))
         if removed_guard_debug is not None:
@@ -792,317 +786,6 @@ class EvidenceStateUpdater:
         group = self._candidate_to_group(candidate)
         return self._removed_guard_conflict(group, retired_tracks, frame_idx) is None
 
-    def _resolve_low_candidate_inheritance(
-        self,
-        tracks: list[EvidenceTrack],
-        frame_idx: int,
-    ) -> list[LifecycleEvent]:
-        ready_low_indices = [
-            idx
-            for idx, track in enumerate(tracks)
-            if _as_state(track.state) == TrackState.LOW_CANDIDATE
-            and self._low_candidate_can_confirm(track, frame_idx)
-        ]
-        lost_indices = [
-            idx
-            for idx, track in enumerate(tracks)
-            if _as_state(track.state) == TrackState.LOST
-        ]
-        active_indices = [
-            idx
-            for idx, track in enumerate(tracks)
-            if _as_state(track.state) == TrackState.ACTIVE
-        ]
-        enabled = bool(self._cfg("MSDC_LOW_INHERIT_ENABLE", True))
-        self.last_low_inherit_debug = {
-            "enabled": bool(enabled),
-            "frame_idx": int(frame_idx),
-            "num_ready_low_candidates": int(len(ready_low_indices)),
-            "num_lost": int(len(lost_indices)),
-            "num_matches": 0,
-            "matches": [],
-            "num_active_conflicts": 0,
-            "active_conflicts": [],
-        }
-        if not ready_low_indices:
-            return []
-
-        events: list[LifecycleEvent] = []
-        if not enabled or not lost_indices:
-            events.extend(self._remove_ready_low_candidates_near_active(tracks, ready_low_indices, active_indices, frame_idx))
-            return events
-
-        candidates: list[tuple[float, int, int, dict]] = []
-        for low_idx in ready_low_indices:
-            active_conflict = self._low_candidate_active_conflict(tracks[low_idx], tracks, active_indices)
-            if active_conflict is not None:
-                active_conflict["low_candidate_gid"] = int(tracks[low_idx].gid)
-                self.last_low_inherit_debug["active_conflicts"].append(active_conflict)
-                continue
-            for lost_idx in lost_indices:
-                scored = self._score_low_candidate_inheritance(tracks[lost_idx], tracks[low_idx], frame_idx)
-                if scored is None:
-                    continue
-                score, debug = scored
-                if score < float(self._cfg("MSDC_LOW_INHERIT_SCORE", 0.40)):
-                    continue
-                candidates.append((score, lost_idx, low_idx, debug))
-
-        used_lost: set[int] = set()
-        used_low: set[int] = set()
-        matches: list[tuple[int, int, float, dict]] = []
-        for score, lost_idx, low_idx, debug in sorted(candidates, reverse=True, key=lambda item: item[0]):
-            if lost_idx in used_lost or low_idx in used_low:
-                continue
-            used_lost.add(lost_idx)
-            used_low.add(low_idx)
-            matches.append((lost_idx, low_idx, score, debug))
-
-        for lost_idx, low_idx, score, debug in matches:
-            events.extend(self._merge_low_candidate_into_lost(
-                lost=tracks[lost_idx],
-                low_candidate=tracks[low_idx],
-                frame_idx=frame_idx,
-                inherit_score=score,
-                debug=debug,
-            ))
-
-        unmatched_ready_low = [idx for idx in ready_low_indices if idx not in used_low]
-        events.extend(self._remove_ready_low_candidates_near_active(tracks, unmatched_ready_low, active_indices, frame_idx))
-        self.last_low_inherit_debug["num_matches"] = int(len(matches))
-        self.last_low_inherit_debug["matches"] = [debug for _, _, _, debug in matches]
-        self.last_low_inherit_debug["num_active_conflicts"] = int(len(self.last_low_inherit_debug["active_conflicts"]))
-        return events
-
-    def _remove_ready_low_candidates_near_active(
-        self,
-        tracks: list[EvidenceTrack],
-        ready_low_indices: list[int],
-        active_indices: list[int],
-        frame_idx: int,
-    ) -> list[LifecycleEvent]:
-        events: list[LifecycleEvent] = []
-        for low_idx in ready_low_indices:
-            low_track = tracks[low_idx]
-            if _as_state(low_track.state) != TrackState.LOW_CANDIDATE:
-                continue
-            conflict = self._low_candidate_active_conflict(low_track, tracks, active_indices)
-            if conflict is None:
-                continue
-            conflict["low_candidate_gid"] = int(low_track.gid)
-            self.last_low_inherit_debug["active_conflicts"].append(conflict)
-            low_track.retired_signature = self._internal_merged_signature(low_track, frame_idx, merged_into_gid=None)
-            low_track.state = TrackState.REMOVED
-            events.append(self._make_event(
-                frame_idx=frame_idx,
-                track=low_track,
-                event_type="PRUNED_LOW_CANDIDATE_ACTIVE_CONFLICT",
-                from_state=TrackState.LOW_CANDIDATE,
-                to_state=TrackState.REMOVED,
-                reason="ready_low_candidate_overlaps_active_track",
-                extra=conflict,
-            ))
-        self.last_low_inherit_debug["num_active_conflicts"] = int(len(self.last_low_inherit_debug["active_conflicts"]))
-        return events
-
-    def _score_low_candidate_inheritance(
-        self,
-        lost: EvidenceTrack,
-        low_candidate: EvidenceTrack,
-        frame_idx: int,
-    ) -> tuple[float, dict] | None:
-        lost_age = int(frame_idx) - int(lost.last_seen)
-        max_lost_age = int(self._cfg("MSDC_LOW_INHERIT_MAX_LOST_AGE", self._cfg("MSDC_LOST_MAX_AGE", 80)))
-        if lost_age < 0 or lost_age > max_lost_age:
-            return None
-        require_class_gate = bool(self._cfg("MSDC_LOW_INHERIT_CLASS_MATCH", True))
-        class_compatible = self._classes_compatible(lost, low_candidate)
-
-        pred_box, pred_debug = self._predict_low_inherit_lost_box(lost, frame_idx)
-        pred_box = pred_box.reshape(1, 4)
-        low_box = _box_array(low_candidate.box).reshape(1, 4)
-        iou_score = float(_iou_batch(pred_box, low_box)[0, 0])
-        center_dist = float(_center_distance_batch(pred_box, low_box)[0, 0])
-        center_thresh = float(self._cfg(
-            "MSDC_LOW_INHERIT_CENTER_DIST",
-            self._cfg("MSDC_REACQUIRE_CENTER_DIST", self._cfg("MSDC_ASSOC_CENTER_DIST", 80.0) * 2.0),
-        ))
-        iou_thresh = float(self._cfg("MSDC_LOW_INHERIT_IOU_THRESH", 0.02))
-        if iou_score < iou_thresh and center_dist > center_thresh:
-            return None
-        if require_class_gate and not class_compatible:
-            class_mismatch_center = float(self._cfg("MSDC_LOW_INHERIT_CLASS_MISMATCH_CENTER_DIST", 80.0))
-            if center_dist > class_mismatch_center:
-                return None
-
-        group = self._candidate_to_group(low_candidate)
-        velocity_consistency = self._velocity_consistency(lost, group)
-        if velocity_consistency < float(self._cfg("MSDC_LOW_INHERIT_VELOCITY_MIN", 0.15)):
-            return None
-
-        center_score = max(0.0, 1.0 - center_dist / max(center_thresh, 1e-6))
-        low_avg_score = self._low_candidate_avg_score(low_candidate, frame_idx)
-        recency_score = max(0.0, 1.0 - lost_age / max(max_lost_age, 1))
-        score = (
-            float(self._cfg("MSDC_LOW_INHERIT_WEIGHT_IOU", 0.35)) * iou_score
-            + float(self._cfg("MSDC_LOW_INHERIT_WEIGHT_CENTER", 0.25)) * center_score
-            + float(self._cfg("MSDC_LOW_INHERIT_WEIGHT_VELOCITY", 0.20)) * velocity_consistency
-            + float(self._cfg("MSDC_LOW_INHERIT_WEIGHT_LOW_SCORE", 0.15)) * low_avg_score
-            + float(self._cfg("MSDC_LOW_INHERIT_WEIGHT_RECENCY", 0.05)) * recency_score
-        )
-        if require_class_gate and not class_compatible:
-            score -= float(self._cfg("MSDC_LOW_INHERIT_CLASS_MISMATCH_PENALTY", 0.0))
-        score = self._rounded_score(score)
-        debug = {
-            "frame_idx": int(frame_idx),
-            "lost_gid": int(lost.gid),
-            "low_candidate_gid": int(low_candidate.gid),
-            "public_id": None if lost.public_id is None else int(lost.public_id),
-            "class_compatible": bool(class_compatible),
-            "inherit_score": float(score),
-            "iou": float(round(iou_score, 4)),
-            "center_distance": float(round(center_dist, 4)),
-            "center_threshold": float(round(center_thresh, 4)),
-            "velocity_consistency": float(round(velocity_consistency, 4)),
-            "low_avg_score": float(round(low_avg_score, 4)),
-            "lost_age": int(lost_age),
-            "low_candidate_box": [float(v) for v in _box_array(low_candidate.box).tolist()],
-            "lost_pred_box": [float(v) for v in pred_box.reshape(-1).tolist()],
-            "lost_pred_source": str(pred_debug.get("source", "default")),
-            "lost_pred_velocity": [float(v) for v in pred_debug.get("velocity", [])],
-            "lost_pred_age": int(pred_debug.get("age", 0)),
-        }
-        return score, debug
-
-    def _predict_low_inherit_lost_box(self, track: EvidenceTrack, frame_idx: int) -> tuple[np.ndarray, dict]:
-        fallback = self._predict_box(track)
-        if not bool(self._cfg("MSDC_LOW_INHERIT_USE_HISTORY_VELOCITY", True)):
-            return fallback, {"source": "track_velocity", "velocity": list(np.asarray(track.velocity).reshape(-1)[:2]), "age": 1}
-
-        velocity = self._low_history_velocity(track)
-        latest = self._latest_low_history_box(track)
-        if velocity is None or latest is None:
-            return fallback, {"source": "track_velocity", "velocity": list(np.asarray(track.velocity).reshape(-1)[:2]), "age": 1}
-
-        base_box, base_frame = latest
-        age = max(0, int(frame_idx) - int(base_frame))
-        age = min(age, int(self._cfg("MSDC_LOW_INHERIT_MAX_PREDICT_AGE", self._cfg("MSDC_LOW_INHERIT_MAX_LOST_AGE", 120))))
-        pred = base_box.copy()
-        pred[[0, 2]] += float(velocity[0]) * float(age)
-        pred[[1, 3]] += float(velocity[1]) * float(age)
-        return pred, {
-            "source": "low_history_velocity",
-            "velocity": [float(velocity[0]), float(velocity[1])],
-            "age": int(age),
-        }
-
-    def _low_history_velocity(self, track: EvidenceTrack) -> np.ndarray | None:
-        history = sorted(
-            list(getattr(track, "low_det_history", []) or []),
-            key=lambda item: int(item.get("frame_idx", 0)),
-        )
-        if len(history) < 2:
-            return None
-        velocities = []
-        for prev, curr in zip(history, history[1:]):
-            prev_center = prev.get("center", [])
-            curr_center = curr.get("center", [])
-            if not isinstance(prev_center, (list, tuple)) or not isinstance(curr_center, (list, tuple)):
-                continue
-            if len(prev_center) < 2 or len(curr_center) < 2:
-                continue
-            dt = int(curr.get("frame_idx", 0)) - int(prev.get("frame_idx", 0))
-            if dt <= 0:
-                continue
-            displacement = np.asarray(curr_center[:2], dtype=np.float64) - np.asarray(prev_center[:2], dtype=np.float64)
-            velocities.append(displacement / float(dt))
-        if not velocities:
-            return None
-        return np.median(np.vstack(velocities), axis=0)
-
-    def _latest_low_history_box(self, track: EvidenceTrack) -> tuple[np.ndarray, int] | None:
-        history = list(getattr(track, "low_det_history", []) or [])
-        if not history:
-            return None
-        latest = max(history, key=lambda item: int(item.get("frame_idx", -1)))
-        try:
-            return _box_array(latest.get("box", track.box)), int(latest.get("frame_idx", track.last_seen))
-        except (TypeError, ValueError):
-            return None
-
-    def _merge_low_candidate_into_lost(
-        self,
-        lost: EvidenceTrack,
-        low_candidate: EvidenceTrack,
-        frame_idx: int,
-        inherit_score: float,
-        debug: dict,
-    ) -> list[LifecycleEvent]:
-        lost_from_state = lost.state
-        if lost.public_id is None:
-            lost.public_id = self.next_public_id
-            self.next_public_id += 1
-
-        lost.box = _box_array(low_candidate.box).copy()
-        lost.velocity = list(np.asarray(low_candidate.velocity, dtype=np.float64).reshape(-1)[:2])
-        lost.evidence_score = self._rounded_score(max(float(lost.evidence_score), float(low_candidate.evidence_score)))
-        lost.hits = max(int(lost.hits) + 1, int(low_candidate.hits))
-        lost.misses = 0
-        lost.age = max(int(lost.age), int(low_candidate.age))
-        lost.last_seen = int(frame_idx)
-        lost.last_real_det_frame = int(low_candidate.last_real_det_frame)
-        lost.real_det_hits = max(int(lost.real_det_hits) + 1, int(low_candidate.real_det_hits))
-        real_det_box = low_candidate.last_real_det_box if low_candidate.last_real_det_box is not None else low_candidate.box
-        lost.last_real_det_box = _box_array(real_det_box).copy()
-        lost.low_det_history = list(getattr(low_candidate, "low_det_history", []) or [])[-int(self._cfg("MSDC_LOW_CONFIRM_WINDOW", 8)):]
-        self._append_source_history(lost, list(getattr(low_candidate, "source_history", []) or []))
-        if str(low_candidate.class_name) != "unknown":
-            lost.class_id = int(low_candidate.class_id)
-            lost.class_name = str(low_candidate.class_name)
-        lost.state = TrackState.ACTIVE
-
-        inherited_event = self._make_event(
-            frame_idx=frame_idx,
-            track=lost,
-            event_type="LOW_CANDIDATE_INHERITED_LOST",
-            from_state=lost_from_state,
-            to_state=TrackState.ACTIVE,
-            reason="ready_low_candidate_attached_to_nearby_lost_track",
-            extra={
-                **debug,
-                "inherit_score": float(inherit_score),
-                "merged_low_candidate_gid": int(low_candidate.gid),
-            },
-        )
-
-        low_candidate.retired_signature = self._internal_merged_signature(low_candidate, frame_idx, merged_into_gid=lost.gid)
-        low_candidate.state = TrackState.REMOVED
-        merged_event = self._make_event(
-            frame_idx=frame_idx,
-            track=low_candidate,
-            event_type="LOW_CANDIDATE_MERGED",
-            from_state=TrackState.LOW_CANDIDATE,
-            to_state=TrackState.REMOVED,
-            reason="merged_into_lost_track_public_id",
-            extra={
-                "merged_into_gid": int(lost.gid),
-                "merged_into_public_id": int(lost.public_id),
-                "inherit_score": float(inherit_score),
-            },
-        )
-        return [inherited_event, merged_event]
-
-    def _low_candidate_active_conflict(
-        self,
-        low_candidate: EvidenceTrack,
-        tracks: list[EvidenceTrack],
-        active_indices: list[int],
-    ) -> dict | None:
-        active_tracks = [tracks[idx] for idx in active_indices if int(tracks[idx].gid) != int(low_candidate.gid)]
-        if not active_tracks:
-            return None
-        return self._active_search_conflict(active_tracks, self._candidate_to_group(low_candidate))
-
     @staticmethod
     def _classes_compatible(left: EvidenceTrack, right: EvidenceTrack) -> bool:
         left_id = int(getattr(left, "class_id", -1))
@@ -1112,17 +795,6 @@ class EvidenceStateUpdater:
         left_name = str(getattr(left, "class_name", "unknown"))
         right_name = str(getattr(right, "class_name", "unknown"))
         return "unknown" in {left_name, right_name} or left_name == right_name
-
-    def _low_candidate_avg_score(self, track: EvidenceTrack, frame_idx: int) -> float:
-        window = int(self._cfg("MSDC_LOW_CONFIRM_WINDOW", 8))
-        history = [
-            item
-            for item in list(getattr(track, "low_det_history", []) or [])
-            if int(frame_idx) - int(item.get("frame_idx", frame_idx)) < window
-        ]
-        if not history:
-            return 0.0
-        return float(sum(float(item.get("score", 0.0)) for item in history) / max(1, len(history)))
 
     def _internal_merged_signature(
         self,
@@ -1260,11 +932,6 @@ class EvidenceStateUpdater:
     def _active_search_conflict(self, active_tracks: list[EvidenceTrack], group: _ObservationGroup) -> dict | None:
         center_thresh = float(self._cfg("MSDC_SPAWN_SUPPRESS_CENTER_DIST", self._cfg("MSDC_ASSOC_CENTER_DIST", 80.0)))
         iou_thresh = float(self._cfg("MSDC_SPAWN_SUPPRESS_IOU", 0.1))
-        if self._group_should_spawn_low_candidate(group):
-            center_thresh = max(
-                center_thresh,
-                float(self._cfg("MSDC_LOW_SPAWN_SUPPRESS_CENTER_DIST", center_thresh)),
-            )
         group_box = group.box.reshape(1, 4)
         best = None
         for track in active_tracks:
@@ -1341,26 +1008,6 @@ class EvidenceStateUpdater:
         if low_score >= float(self._cfg("MSDC_LOW_SPAWN_MIN_CONF", 0.30)):
             return True
         return False
-
-    def _group_should_spawn_low_candidate(self, group: _ObservationGroup) -> bool:
-        if not bool(self._cfg("MSDC_LOW_CANDIDATE_ENABLE", True)):
-            return False
-        if self._group_has_high_detection(group):
-            return False
-        return float(group.source_scores.get("low_det", 0.0)) >= float(self._cfg("MSDC_LOW_SPAWN_MIN_CONF", 0.30))
-
-    def _low_history_from_group(self, group: _ObservationGroup, frame_idx: int) -> list[dict]:
-        score = float(group.source_scores.get("low_det", 0.0))
-        if score <= 0.0:
-            return []
-        box = group.box
-        return [{
-            "frame_idx": int(frame_idx),
-            "score": float(score),
-            "box": [float(v) for v in box.tolist()],
-            "area": float(max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])),
-            "center": [float((box[0] + box[2]) / 2.0), float((box[1] + box[3]) / 2.0)],
-        }]
 
     def _lost_search_conflict(self, lost_tracks: list[EvidenceTrack], group: _ObservationGroup) -> dict | None:
         iou_thresh = float(self._cfg("MSDC_REACQUIRE_IOU_THRESH", 0.05))
@@ -1465,25 +1112,6 @@ class EvidenceStateUpdater:
             group.class_name = str(candidate.class_name)
             return group
         raise TypeError(f"Unsupported candidate type for removed guard: {type(candidate)!r}")
-
-    def _velocity_consistency(self, track: EvidenceTrack, group: _ObservationGroup) -> float:
-        velocity = np.asarray(track.velocity, dtype=np.float64).reshape(-1)
-        if velocity.size < 2:
-            return 0.0
-        vel = velocity[:2]
-        vel_norm = float(np.linalg.norm(vel))
-        if vel_norm <= 1e-6:
-            return 1.0
-        old_box = _box_array(track.box)
-        new_box = group.box
-        old_center = np.array([(old_box[0] + old_box[2]) / 2.0, (old_box[1] + old_box[3]) / 2.0])
-        new_center = np.array([(new_box[0] + new_box[2]) / 2.0, (new_box[1] + new_box[3]) / 2.0])
-        disp = new_center - old_center
-        disp_norm = float(np.linalg.norm(disp))
-        if disp_norm <= 1e-6:
-            return 0.5
-        cosine = float(np.dot(vel, disp) / max(vel_norm * disp_norm, 1e-9))
-        return max(0.0, min(1.0, (cosine + 1.0) / 2.0))
 
     def _make_removed_signature(self, track: EvidenceTrack, frame_idx: int) -> dict:
         return {
@@ -1725,8 +1353,7 @@ class EvidenceStateUpdater:
         self._paper_removed_match(track, group, conflict)
         evidence_score = self._spawn_evidence_score(group)
         real_det_hits = 1 if self._group_has_real_detection(group) else 0
-        state = TrackState.LOW_CANDIDATE if self._group_should_spawn_low_candidate(group) else TrackState.CANDIDATE
-        track.state = state
+        track.state = TrackState.CANDIDATE
         track.box = group.box.copy()
         track.velocity = [0.0, 0.0]
         track.evidence_score = evidence_score
@@ -1737,7 +1364,6 @@ class EvidenceStateUpdater:
         track.last_real_det_frame = int(frame_idx) if real_det_hits else -1
         track.real_det_hits = real_det_hits
         track.last_real_det_box = group.box.copy() if real_det_hits else None
-        track.low_det_history = self._low_history_from_group(group, frame_idx)
         track.source_history = list(group.source_history)
         track.class_id = int(group.class_id)
         track.class_name = str(group.class_name)
@@ -1750,7 +1376,7 @@ class EvidenceStateUpdater:
             track=track,
             event_type="REMOVED_ID_RECOVERY_CANDIDATE",
             from_state=TrackState.REMOVED,
-            to_state=state,
+            to_state=track.state,
             reason=reason,
             extra={
                 "recovered_gid": int(track.gid),
@@ -1797,7 +1423,6 @@ class EvidenceStateUpdater:
         max_active = int(self._cfg("MSDC_MAX_ACTIVE_TRACKS", 64))
         max_lost = int(self._cfg("MSDC_MAX_LOST_TRACKS", 32))
         max_candidates = int(self._cfg("MSDC_MAX_CANDIDATES", 32))
-        max_low_candidates = int(self._cfg("MSDC_MAX_LOW_CANDIDATES", 24))
 
         if max_active > 0:
             self._cap_state_pool(tracks, TrackState.ACTIVE, max_active, frame_idx, overflow_state=TrackState.LOST)
@@ -1805,8 +1430,6 @@ class EvidenceStateUpdater:
             self._cap_state_pool(tracks, TrackState.LOST, max_lost, frame_idx, overflow_state=TrackState.REMOVED)
         if max_candidates > 0:
             self._cap_state_pool(tracks, TrackState.CANDIDATE, max_candidates, frame_idx, overflow_state=TrackState.REMOVED)
-        if max_low_candidates > 0:
-            self._cap_state_pool(tracks, TrackState.LOW_CANDIDATE, max_low_candidates, frame_idx, overflow_state=TrackState.REMOVED)
 
         max_total = int(self._cfg("MSDC_MAX_TOTAL_TRACKS", 128))
         if max_total > 0:
@@ -1869,7 +1492,6 @@ class EvidenceStateUpdater:
             TrackState.ACTIVE: 4,
             TrackState.LOST: 3,
             TrackState.CANDIDATE: 2,
-            TrackState.LOW_CANDIDATE: 1,
             TrackState.REMOVED: 0,
         }.get(state, 0)
         return (
@@ -1885,7 +1507,6 @@ class EvidenceStateUpdater:
             TrackState.ACTIVE: 5,
             TrackState.LOST: 4,
             TrackState.CANDIDATE: 3,
-            TrackState.LOW_CANDIDATE: 2,
             TrackState.REMOVED: 1,
         }.get(state, 0)
         removed_age = int(track.last_seen)
@@ -1952,7 +1573,6 @@ class EvidenceStateUpdater:
         track.last_real_det_frame = int(frame_idx)
         track.real_det_hits = int(track.real_det_hits) + 1
         track.last_real_det_box = new_box.copy()
-        self._append_low_det_history(track, group, frame_idx)
         self._append_source_history(track, group.source_history)
         if group.class_name != "unknown":
             track.class_id = int(group.class_id)
@@ -2173,20 +1793,7 @@ class EvidenceStateUpdater:
         event_type = ""
         reason = ""
         extra = None
-        if state == TrackState.LOW_CANDIDATE:
-            if self._low_candidate_can_confirm(track, frame_idx):
-                target_state = TrackState.ACTIVE
-                event_type = "CONFIRM_LOW_ACTIVE"
-                reason = "low_temporal_gate_confirmed"
-            elif int(track.age) > 1 and (
-                int(track.misses) > int(self._cfg("MSDC_LOW_CONFIRM_MAX_MISSES", 1))
-                or int(track.age) > int(self._cfg("MSDC_LOW_CONFIRM_WINDOW", 8))
-                or float(track.evidence_score) < float(self._cfg("MSDC_PRUNE_SCORE", 0.1))
-            ):
-                target_state = TrackState.REMOVED
-                event_type = "PRUNED_LOW_CANDIDATE"
-                reason = "low_candidate_pruned"
-        elif state == TrackState.CANDIDATE:
+        if state == TrackState.CANDIDATE:
             count_confirmation = self._candidate_confirmation_mode() == "count"
             confirm_ready = (
                 int(track.hits) >= int(self._cfg("MSDC_CONFIRM_MIN_HITS", 4))
@@ -2392,40 +1999,6 @@ class EvidenceStateUpdater:
         max_size = int(self._cfg("MSDC_SOURCE_HISTORY_SIZE", 16))
         track.source_history = history[-max_size:]
 
-    def _append_low_det_history(self, track: EvidenceTrack, group: _ObservationGroup, frame_idx: int) -> None:
-        low_history = self._low_history_from_group(group, frame_idx)
-        if not low_history:
-            return
-        history = list(getattr(track, "low_det_history", []) or [])
-        history.extend(low_history)
-        max_size = max(
-            int(self._cfg("MSDC_LOW_CONFIRM_WINDOW", 8)),
-            int(self._cfg("MSDC_LOW_CONFIRM_MIN_HITS", 5)),
-        )
-        track.low_det_history = history[-max_size:]
-
-    def _low_candidate_can_confirm(self, track: EvidenceTrack, frame_idx: int) -> bool:
-        if not bool(self._cfg("MSDC_LOW_CANDIDATE_ENABLE", True)):
-            return False
-        if int(track.misses) > int(self._cfg("MSDC_LOW_CONFIRM_MAX_MISSES", 1)):
-            return False
-        history = [
-            item
-            for item in list(getattr(track, "low_det_history", []) or [])
-            if int(frame_idx) - int(item.get("frame_idx", frame_idx)) < int(self._cfg("MSDC_LOW_CONFIRM_WINDOW", 8))
-        ]
-        min_hits = int(self._cfg("MSDC_LOW_CONFIRM_MIN_HITS", 5))
-        if len(history) < min_hits:
-            return False
-        avg_score = sum(float(item.get("score", 0.0)) for item in history) / max(1, len(history))
-        if avg_score < float(self._cfg("MSDC_LOW_CONFIRM_MIN_AVG_SCORE", 0.22)):
-            return False
-        if not self._low_history_area_stable(history):
-            return False
-        if not self._low_history_center_step_stable(history):
-            return False
-        return True
-
     def _active_missing_patience(self, track: EvidenceTrack, frame_idx: int) -> int:
         return int(self._cfg("MSDC_ACTIVE_MISSING_PATIENCE", 2))
 
@@ -2435,30 +2008,6 @@ class EvidenceStateUpdater:
         width = float(box[2] - box[0])
         height = float(box[3] - box[1])
         return bool(width >= float(min_size) and height >= float(min_size))
-
-    def _low_history_area_stable(self, history: list[dict]) -> bool:
-        areas = [float(item.get("area", 0.0)) for item in history if float(item.get("area", 0.0)) > 0.0]
-        if len(areas) < 2:
-            return True
-        ratio = max(areas) / max(min(areas), 1e-9)
-        return bool(ratio <= float(self._cfg("MSDC_LOW_CONFIRM_MAX_AREA_CHANGE", 1.8)))
-
-    def _low_history_center_step_stable(self, history: list[dict]) -> bool:
-        if len(history) < 4:
-            return True
-        centers = []
-        for item in history:
-            center = item.get("center", [])
-            if not isinstance(center, (list, tuple)) or len(center) < 2:
-                return False
-            centers.append(np.asarray(center[:2], dtype=np.float64))
-        steps = [float(np.linalg.norm(centers[idx] - centers[idx - 1])) for idx in range(1, len(centers))]
-        if not steps:
-            return True
-        median_step = float(np.median(steps))
-        max_factor = float(self._cfg("MSDC_LOW_CONFIRM_MAX_CENTER_STEP_FACTOR", 3.0))
-        tolerance = float(self._cfg("MSDC_ASSOC_CENTER_DIST", 80.0))
-        return bool(max(steps) <= max(tolerance, median_step * max_factor))
 
     def _candidate_has_required_detection(self, track: EvidenceTrack) -> bool:
         if not bool(self._cfg("MSDC_CONFIRM_REQUIRE_DET", True)):
@@ -2498,18 +2047,6 @@ class EvidenceStateUpdater:
             "matches": [],
             "num_suppressed_spawn_groups": 0,
             "suppressed_spawn_groups": [],
-        }
-
-    def _empty_low_inherit_debug(self, frame_idx: int | None = None) -> dict:
-        return {
-            "enabled": bool(self._cfg("MSDC_LOW_INHERIT_ENABLE", True)),
-            "frame_idx": None if frame_idx is None else int(frame_idx),
-            "num_ready_low_candidates": 0,
-            "num_lost": 0,
-            "num_matches": 0,
-            "matches": [],
-            "num_active_conflicts": 0,
-            "active_conflicts": [],
         }
 
     def _empty_removed_guard_debug(self, enabled: bool | None = None) -> dict:

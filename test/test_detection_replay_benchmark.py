@@ -70,7 +70,7 @@ def test_formal_replay_separates_diagnostic_time_and_records_profile(monkeypatch
         frame_rate=25, max_frames=2, baseline_input="all",
     )
     effective = json.loads((tmp_path / "effective_config/msdc_v3_replay.json").read_text())
-    assert effective["MSDC_LOW_CANDIDATE_ENABLE"] is False
+    assert effective["MSDC_CONFIRM_REQUIRE_HIGH_DET"] is True
     assert effective["MSDC_OUTPUT_MIN_BOX_SIZE"] == Config.MSDC_OUTPUT_MIN_BOX_SIZE
     assert effective["MSDC_DEBUG_EVENTS"] is True
     assert Config.MSDC_DEBUG_EVENTS == original_debug
@@ -167,7 +167,7 @@ def test_tracker_output_name_marks_replay_mode():
     assert tracker_output_name("official_botsort") == "official_botsort_replay"
     assert tracker_output_name("official_ocsort") == "official_ocsort_replay"
     assert tracker_output_name("msdc_elt", "msdc_v3") == "msdc_v3_replay"
-    assert tracker_output_name("msdc_elt", "no_low_candidate") == "no_low_candidate_replay"
+    assert tracker_output_name("msdc_elt", "no_output_nms") == "no_output_nms_replay"
     assert DATASET_EXPORT_TRACKER_CHOICES == ("official_ocsort", "official_botsort", "bytetrack", "msdc_elt")
 
 
@@ -237,16 +237,16 @@ def test_write_replay_summary_writes_trackeval_fields(tmp_path):
 def test_write_effective_msdc_config_writes_sorted_json_under_run_root(tmp_path):
     path = write_effective_msdc_config(
         tmp_path,
-        "no_low_candidate_replay",
-        {"MSDC_USE_REACQUIRE": True, "MSDC_LOW_CANDIDATE_ENABLE": False},
+        "no_output_nms_replay",
+        {"MSDC_USE_REACQUIRE": True, "MSDC_OUTPUT_NMS_ENABLE": False},
     )
 
-    assert path == tmp_path / "effective_config" / "no_low_candidate_replay.json"
+    assert path == tmp_path / "effective_config" / "no_output_nms_replay.json"
     assert json.loads(path.read_text(encoding="utf-8")) == {
-        "MSDC_LOW_CANDIDATE_ENABLE": False,
+        "MSDC_OUTPUT_NMS_ENABLE": False,
         "MSDC_USE_REACQUIRE": True,
     }
-    assert path.read_text(encoding="utf-8").splitlines()[1].startswith('  "MSDC_LOW_CANDIDATE_ENABLE"')
+    assert path.read_text(encoding="utf-8").splitlines()[1].startswith('  "MSDC_OUTPUT_NMS_ENABLE"')
 
 
 def test_max_frames_controls_debug_replay_when_formal_limit_is_omitted():
@@ -432,7 +432,7 @@ def test_run_exports_effective_config_when_msdc_replay_mot_is_skipped(monkeypatc
         run_root / "detections" / "seq_a_high_low_detections.jsonl",
         [{"frame_id": 1}, {"frame_id": 2}, {"frame_id": 3}],
     )
-    tracker_file = run_root / "trackers" / "no_low_candidate_replay" / "data" / "seq_a.txt"
+    tracker_file = run_root / "trackers" / "no_output_nms_replay" / "data" / "seq_a.txt"
     tracker_file.parent.mkdir(parents=True)
     tracker_file.write_text("3,1,10,10,20,20,0.9,-1,-1,-1\n", encoding="utf-8")
     tracker_file.with_suffix(".timing.json").write_text(json.dumps({"processed_frames": 3}))
@@ -471,7 +471,7 @@ def test_run_exports_effective_config_when_msdc_replay_mot_is_skipped(monkeypatc
         drb,
         "run_motchallenge_eval",
         lambda **kwargs: {
-            "no_low_candidate_replay": {"MOTA": 1.0, "IDF1": 1.0, "IDSW": 0, "FP": 0, "FN": 0},
+            "no_output_nms_replay": {"MOTA": 1.0, "IDF1": 1.0, "IDSW": 0, "FP": 0, "FN": 0},
         },
     )
 
@@ -492,14 +492,14 @@ def test_run_exports_effective_config_when_msdc_replay_mot_is_skipped(monkeypatc
             "--trackers",
             "msdc_elt",
             "--variants",
-            "no_low_candidate",
+            "no_output_nms",
         ])
     )
 
     effective_config = json.loads(
-        (run_root / "effective_config" / "no_low_candidate_replay.json").read_text(encoding="utf-8")
+        (run_root / "effective_config" / "no_output_nms_replay.json").read_text(encoding="utf-8")
     )
-    assert effective_config["MSDC_LOW_CANDIDATE_ENABLE"] is False
+    assert effective_config["MSDC_OUTPUT_NMS_ENABLE"] is False
 
 
 def test_expected_replay_frames_caps_formal_limit_to_video_length():
@@ -510,16 +510,16 @@ def test_expected_replay_frames_caps_formal_limit_to_video_length():
 
 def test_temporary_env_can_isolate_and_restore_ambient_msdc_keys(monkeypatch):
     monkeypatch.setenv("MSDC_AMBIENT_ONLY", "leak")
-    monkeypatch.setenv("MSDC_LOW_CANDIDATE_ENABLE", "ambient")
+    monkeypatch.setenv("MSDC_OUTPUT_NMS_ENABLE", "ambient")
     monkeypatch.setenv("NON_MSDC_KEY", "keep")
 
-    with temporary_env({"MSDC_LOW_CANDIDATE_ENABLE": "1"}, isolate_msdc=True):
-        assert os.environ["MSDC_LOW_CANDIDATE_ENABLE"] == "1"
+    with temporary_env({"MSDC_OUTPUT_NMS_ENABLE": "1"}, isolate_msdc=True):
+        assert os.environ["MSDC_OUTPUT_NMS_ENABLE"] == "1"
         assert "MSDC_AMBIENT_ONLY" not in os.environ
         assert os.environ["NON_MSDC_KEY"] == "keep"
 
     assert os.environ["MSDC_AMBIENT_ONLY"] == "leak"
-    assert os.environ["MSDC_LOW_CANDIDATE_ENABLE"] == "ambient"
+    assert os.environ["MSDC_OUTPUT_NMS_ENABLE"] == "ambient"
     assert os.environ["NON_MSDC_KEY"] == "keep"
 
 
@@ -543,18 +543,18 @@ def test_msdc_variant_context_resets_polluted_config_to_formal_baseline(monkeypa
 
 
 def test_msdc_variant_context_resets_missing_env_backed_config_key(monkeypatch):
-    monkeypatch.setenv("MSDC_LOW_INHERIT_CLASS_MATCH", "0")
-    monkeypatch.setattr(Config, "MSDC_LOW_INHERIT_CLASS_MATCH", False)
+    monkeypatch.setenv("MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH", "0")
+    monkeypatch.setattr(Config, "MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH", False)
     polluted_baseline = dict(getattr(drb, "_MSDC_CONFIG_IMPORT_BASELINE", {}))
-    polluted_baseline["MSDC_LOW_INHERIT_CLASS_MATCH"] = False
+    polluted_baseline["MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH"] = False
     monkeypatch.setattr(drb, "_MSDC_CONFIG_IMPORT_BASELINE", polluted_baseline, raising=False)
 
     with msdc_variant_context("msdc_v3"):
-        assert os.environ["MSDC_LOW_INHERIT_CLASS_MATCH"] == "1"
-        assert Config.MSDC_LOW_INHERIT_CLASS_MATCH is True
+        assert os.environ["MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH"] == "1"
+        assert Config.MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH is True
 
-    assert os.environ["MSDC_LOW_INHERIT_CLASS_MATCH"] == "0"
-    assert Config.MSDC_LOW_INHERIT_CLASS_MATCH is False
+    assert os.environ["MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH"] == "0"
+    assert Config.MSDC_REMOVED_RECOVERY_REQUIRE_CLASS_MATCH is False
 
 
 def test_msdc_variant_context_resets_removed_guard_alias(monkeypatch):
@@ -587,7 +587,7 @@ def test_dynamic_empty_msdc_env_override_uses_formal_v3_baseline(tmp_path):
     assert effective_config["MSDC_MAX_ACTIVE_TRACKS"] == 128
     assert effective_config["MSDC_MAX_TOTAL_TRACKS"] == 256
     assert effective_config["MSDC_DEBUG_EVENTS"] is True
-    assert effective_config["MSDC_LOW_CANDIDATE_ENABLE"] is False
+    assert effective_config["MSDC_OUTPUT_NMS_ENABLE"] is True
 
 
 def test_preserve_config_keeps_msdc_debug_disabled(tmp_path, monkeypatch):

@@ -43,7 +43,6 @@ class MSDCLifecycleTracker:
         self.last_events = []
         self.last_debug_info: dict[str, Any] = {}
         self.last_reacquire_debug: dict[str, Any] = {}
-        self.last_low_inherit_debug: dict[str, Any] = {}
         self.last_removed_guard_debug: dict[str, Any] = {}
         self.last_spawn_suppression_debug: dict[str, Any] = {}
         self.last_output_nms_debug: dict[str, Any] = self._empty_output_nms_debug()
@@ -106,7 +105,6 @@ class MSDCLifecycleTracker:
 
         step_start = time.perf_counter()
         self.last_reacquire_debug = dict(getattr(self.evidence_updater, "last_reacquire_debug", {}) or {})
-        self.last_low_inherit_debug = dict(getattr(self.evidence_updater, "last_low_inherit_debug", {}) or {})
         self.last_removed_guard_debug = dict(getattr(self.evidence_updater, "last_removed_guard_debug", {}) or {})
         self.last_spawn_suppression_debug = dict(getattr(
             self.evidence_updater,
@@ -168,7 +166,6 @@ class MSDCLifecycleTracker:
         self.last_events = []
         self.last_debug_info = {}
         self.last_reacquire_debug = {}
-        self.last_low_inherit_debug = {}
         self.last_removed_guard_debug = {}
         self.last_spawn_suppression_debug = {}
         self.last_output_nms_debug = self._empty_output_nms_debug()
@@ -706,7 +703,6 @@ class MSDCLifecycleTracker:
     ) -> dict:
         active_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.ACTIVE)
         candidate_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.CANDIDATE)
-        low_candidate_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.LOW_CANDIDATE)
         lost_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.LOST)
         removed_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.REMOVED)
 
@@ -720,13 +716,11 @@ class MSDCLifecycleTracker:
             "num_events": int(len(self.last_events)),
             "active_track_count": int(active_count),
             "candidate_track_count": int(candidate_count),
-            "low_candidate_track_count": int(low_candidate_count),
             "lost_track_count": int(lost_count),
             "removed_track_count": int(removed_count),
             "output_box_count": int(len(output_boxes)),
             "low_observation_budget_debug": dict(self.last_low_observation_budget_debug),
             "reacquire_debug": self._compact_reacquire_debug(self.last_reacquire_debug),
-            "low_inherit_debug": self._compact_low_inherit_debug(self.last_low_inherit_debug),
             "removed_guard_debug": self._compact_removed_guard_debug(self.last_removed_guard_debug),
             "spawn_suppression_debug": self._compact_spawn_suppression_debug(self.last_spawn_suppression_debug),
             "output_nms_debug": self._compact_output_nms_debug(self.last_output_nms_debug),
@@ -749,7 +743,6 @@ class MSDCLifecycleTracker:
     ) -> dict:
         active_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.ACTIVE)
         candidate_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.CANDIDATE)
-        low_candidate_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.LOW_CANDIDATE)
         lost_count = sum(1 for track in self.tracks if self._track_state(track) == TrackState.LOST)
         return {
             "debug_events": False,
@@ -762,7 +755,6 @@ class MSDCLifecycleTracker:
             "num_events": int(len(self.last_events)),
             "active_track_count": int(active_count),
             "candidate_track_count": int(candidate_count),
-            "low_candidate_track_count": int(low_candidate_count),
             "lost_track_count": int(lost_count),
             "output_box_count": int(len(output_boxes)),
             "low_observation_budget_debug": dict(self.last_low_observation_budget_debug),
@@ -780,7 +772,6 @@ class MSDCLifecycleTracker:
             payload["state"] = payload.get("to_state")
             payload["transition_reason"] = payload.get("reason")
             payload["reacquire_debug"] = self._compact_reacquire_debug(frame_info.get("reacquire_debug", {}), include_details=False)
-            payload["low_inherit_debug"] = self._compact_low_inherit_debug(frame_info.get("low_inherit_debug", {}), include_details=False)
             payload["removed_guard_debug"] = self._compact_removed_guard_debug(frame_info.get("removed_guard_debug", {}), include_details=False)
             payload["spawn_suppression_debug"] = self._compact_spawn_suppression_debug(frame_info.get("spawn_suppression_debug", {}), include_details=False)
             payload["output_nms_debug"] = self._compact_output_nms_debug(frame_info.get("output_nms_debug", {}), include_details=False)
@@ -792,35 +783,23 @@ class MSDCLifecycleTracker:
     def _candidate_pool_stats(self, frame_info: dict) -> dict:
         tracks = list(frame_info.get("tracks", []))
         candidates = [track for track in tracks if track.get("state") == TrackState.CANDIDATE.value]
-        low_candidates = [track for track in tracks if track.get("state") == TrackState.LOW_CANDIDATE.value]
         candidate_scores = [float(track.get("evidence_score", 0.0)) for track in candidates]
-        low_candidate_scores = [float(track.get("evidence_score", 0.0)) for track in low_candidates]
         return {
             "frame_idx": int(frame_info.get("frame_idx", 0)),
             "candidate_track_count": int(len(candidates)),
-            "low_candidate_track_count": int(len(low_candidates)),
             "active_track_count": int(frame_info.get("active_track_count", 0)),
             "lost_track_count": int(frame_info.get("lost_track_count", 0)),
             "removed_track_count": int(frame_info.get("removed_track_count", 0)),
             "candidate_gids": [int(track.get("gid", -1)) for track in candidates],
             "candidate_evidence_scores": candidate_scores,
-            "low_candidate_gids": [int(track.get("gid", -1)) for track in low_candidates],
-            "low_candidate_evidence_scores": low_candidate_scores,
             "candidate_source_history": {
                 str(track.get("gid", -1)): list(track.get("source_history", []))
                 for track in candidates
             },
-            "low_candidate_source_history": {
-                str(track.get("gid", -1)): list(track.get("source_history", []))
-                for track in low_candidates
-            },
             "max_candidate_evidence_score": max(candidate_scores) if candidate_scores else 0.0,
-            "max_low_candidate_evidence_score": max(low_candidate_scores) if low_candidate_scores else 0.0,
             "num_observations": int(frame_info.get("num_observations", 0)),
             "num_low_only": int(frame_info.get("num_low_only", 0)),
             "reacquire_attempted": bool(frame_info.get("reacquire_debug", {}).get("attempted", False)),
-            "low_inherit_matches": int(frame_info.get("low_inherit_debug", {}).get("num_matches", 0)),
-            "low_inherit_active_conflicts": int(frame_info.get("low_inherit_debug", {}).get("num_active_conflicts", 0)),
             "removed_guard_vetoes": int(frame_info.get("removed_guard_debug", {}).get("num_vetoes", 0)),
             "suppressed_spawn_groups": int(frame_info.get("spawn_suppression_debug", {}).get("num_suppressed_spawn_groups", 0)),
             "output_nms_suppressed": int(frame_info.get("output_nms_debug", {}).get("num_suppressed", 0)),
@@ -837,7 +816,6 @@ class MSDCLifecycleTracker:
                 TrackState.ACTIVE: 0,
                 TrackState.LOST: 1,
                 TrackState.CANDIDATE: 2,
-                TrackState.LOW_CANDIDATE: 3,
                 TrackState.REMOVED: 4,
             }.get(state, 9)
             return (priority, -float(track.evidence_score), int(track.gid))
@@ -859,16 +837,6 @@ class MSDCLifecycleTracker:
         else:
             payload.pop("matches", None)
             payload.pop("suppressed_spawn_groups", None)
-        return payload
-
-    def _compact_low_inherit_debug(self, debug: dict | None, include_details: bool = True) -> dict:
-        payload = dict(debug or {})
-        if include_details:
-            payload["matches"] = self._limit_debug_list(payload.get("matches", []))
-            payload["active_conflicts"] = self._limit_debug_list(payload.get("active_conflicts", []))
-        else:
-            payload.pop("matches", None)
-            payload.pop("active_conflicts", None)
         return payload
 
     def _compact_removed_guard_debug(self, debug: dict | None, include_details: bool = True) -> dict:

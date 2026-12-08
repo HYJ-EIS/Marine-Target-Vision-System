@@ -30,15 +30,7 @@ from target_module.image_detect_module.constants import (  # noqa: E402
 ABLATION_VARIANTS = {
     FORMAL_MSDC_VARIANT: dict(FORMAL_V3_ENV),
     "gated_hungarian": {**FORMAL_V3_ENV, "MSDC_ASSOC_METHOD": "gated_hungarian"},
-    "low_candidate_on": {**FORMAL_V3_ENV, "MSDC_LOW_CANDIDATE_ENABLE": "1"},
-    # Retained as a compatibility alias for historical commands and reports.
-    "no_low_candidate": {**FORMAL_V3_ENV, "MSDC_LOW_CANDIDATE_ENABLE": "0"},
     "no_direct_reacquire": {**FORMAL_V3_ENV, "MSDC_USE_REACQUIRE": "0"},
-    "no_low_inheritance": {
-        **FORMAL_V3_ENV,
-        "MSDC_LOW_CANDIDATE_ENABLE": "1",
-        "MSDC_LOW_INHERIT_ENABLE": "0",
-    },
     "hits_only_no_evidence": {**FORMAL_V3_ENV, "MSDC_EVIDENCE_MODE": "hits_only"},
     "no_output_nms": {**FORMAL_V3_ENV, "MSDC_OUTPUT_NMS_ENABLE": "0"},
     "no_output_real_det_age_gate": {**FORMAL_V3_ENV, "MSDC_OUTPUT_MAX_REAL_DET_AGE": "999999"},
@@ -65,15 +57,6 @@ ABLATION_VARIANTS = {
         **FORMAL_V3_ENV,
         "MSDC_REACQUIRE_INTERVAL": "1",
         "MSDC_REACQUIRE_SCORE": "1.0",
-    },
-    "pending_recovery_candidate": {
-        **FORMAL_V3_ENV,
-        "MSDC_LOW_CANDIDATE_ENABLE": "1",
-        "MSDC_PENDING_RECOVERY_ENABLE": "1",
-        "MSDC_PENDING_RECOVERY_FRAMES": "1",
-        "MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH": "1",
-        "MSDC_PENDING_RECOVERY_MAX_LOST_AGE": "40",
-        "MSDC_PENDING_RECOVERY_REMOVED_GUARD_FRAMES": "80",
     },
 }
 

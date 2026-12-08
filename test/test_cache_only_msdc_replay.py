@@ -41,7 +41,7 @@ def test_cache_only_requires_positive_explicit_n(tmp_path, length):
         drb.replay_tracker_from_cache(**arguments(tmp_path, max_frames=length))
 
 
-@pytest.mark.parametrize("variant", ["", "gated_hungarian", "low_candidate_on", "made_up"])
+@pytest.mark.parametrize("variant", ["", "gated_hungarian", "no_output_nms", "made_up"])
 def test_cache_only_rejects_configuration_outside_fixed_seventeen(tmp_path, variant):
     with pytest.raises(ValueError, match="seventeen fixed"):
         drb.replay_tracker_from_cache(**arguments(tmp_path, variant=variant))

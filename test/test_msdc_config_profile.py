@@ -7,9 +7,8 @@ import sys
 
 import pytest
 
-from target_module.image_detect_module.config import (
-    Config, MSDC_V3_OVERRIDES, build_msdc_v3_config, msdc_config_to_env,
-)
+from target_module.image_detect_module import config as config_module
+from target_module.image_detect_module.config import Config, build_msdc_v3_config, msdc_config_to_env
 from tools.evaluation.detection_replay_benchmark import msdc_variant_context
 from tools.evaluation.msdc_speed_benchmark import _coerce_formal_v3_value
 
@@ -30,9 +29,9 @@ def test_shared_edit_inherited_and_v3_override_wins(monkeypatch):
 
 
 def test_v3_override_validated_and_alias_synchronized(monkeypatch):
-    monkeypatch.setitem(MSDC_V3_OVERRIDES, 'MSDC_REMOVED_GUARD_FRAMES', 60)
+    monkeypatch.setitem(config_module.MSDC_V3_OVERRIDES, 'MSDC_REMOVED_GUARD_FRAMES', 60)
     assert build_msdc_v3_config()['MSDC_removed_GUARD_FRAMES'] == 60
-    monkeypatch.setitem(MSDC_V3_OVERRIDES, 'MSDC_TYPO', 1)
+    monkeypatch.setitem(config_module.MSDC_V3_OVERRIDES, 'MSDC_TYPO', 1)
     with pytest.raises(ValueError, match='MSDC_TYPO'):
         build_msdc_v3_config()
 
@@ -41,8 +40,9 @@ def test_complete_profile_reaches_subprocess(monkeypatch, tmp_path):
     # Include a shared field that used to ignore environment exports.
     monkeypatch.setattr(Config, 'MSDC_ASSOC_IOU_THRESH', .31)
     monkeypatch.setattr(Config, 'MSDC_EVIDENCE_ALPHA', .7)
-    monkeypatch.setitem(MSDC_V3_OVERRIDES, 'MSDC_MAX_ACTIVE_TRACKS', 96)
+    monkeypatch.setitem(config_module.MSDC_V3_OVERRIDES, 'MSDC_MAX_ACTIVE_TRACKS', 96)
     profile = build_msdc_v3_config()
+    assert profile['MSDC_MAX_ACTIVE_TRACKS'] == 96
     profile['MSDC_LIFECYCLE_DEBUG_OUTPUT_DIR'] = str(tmp_path / 'Mixed Case')
     env = os.environ.copy()
     env.update(msdc_config_to_env(profile))

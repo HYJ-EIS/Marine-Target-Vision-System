@@ -67,9 +67,7 @@ def test_main_command_uses_full_video_and_render():
 def test_formal_v3_env_freezes_expected_switches():
     assert FORMAL_MSDC_VARIANT == "msdc_v3"
     assert ABLATION_VARIANTS[FORMAL_MSDC_VARIANT] == FORMAL_V3_ENV
-    assert FORMAL_V3_ENV["MSDC_LOW_CANDIDATE_ENABLE"] == "0"
     assert FORMAL_V3_ENV["MSDC_USE_REACQUIRE"] == "1"
-    assert FORMAL_V3_ENV["MSDC_LOW_INHERIT_ENABLE"] == "1"
     assert FORMAL_V3_ENV["MSDC_OUTPUT_NMS_ENABLE"] == "1"
     assert FORMAL_V3_ENV["MSDC_OUTPUT_MAX_REAL_DET_AGE"] == "3"
     assert FORMAL_V3_ENV["MSDC_LOW_OBS_TOPK"] == "32"
@@ -141,9 +139,7 @@ def test_ablation_command_includes_required_variants():
     assert_replay_command(cmd, "ablation_full")
     required_variants = {
         FORMAL_MSDC_VARIANT,
-        "no_low_candidate",
         "no_direct_reacquire",
-        "no_low_inheritance",
         "hits_only_no_evidence",
         "no_output_nms",
         "no_output_real_det_age_gate",
@@ -188,7 +184,6 @@ def test_ablation_cache_only_command_reuses_detection_cache_without_rendering():
     assert cmd[cmd.index("--trackers") + 1:cmd.index("--variants")] == ["msdc_elt"]
     variants = cmd[cmd.index("--variants") + 1:cmd.index("--formal-frame-limit")]
     assert FORMAL_MSDC_VARIANT in variants
-    assert "no_low_candidate" in variants
     assert "no_direct_reacquire" in variants
     assert "hits_only_no_evidence" in variants
     assert "--source-detection-cache-root" in cmd
@@ -203,7 +198,7 @@ def test_ablation_cache_only_command_reuses_detection_cache_without_rendering():
 def test_ablation_command_accepts_selected_variants():
     args = runner.parse_args([
         "--ablation-variants",
-        "no_low_candidate",
+        "gated_hungarian",
         "hits_only_no_evidence",
         FORMAL_MSDC_VARIANT,
         "low_budget_topk64",
@@ -218,7 +213,7 @@ def test_ablation_command_accepts_selected_variants():
         variants=list(args.ablation_variants),
     )
     joined = " ".join(cmd)
-    assert "no_low_candidate" in joined
+    assert "gated_hungarian" in joined
     assert "hits_only_no_evidence" in joined
     assert FORMAL_MSDC_VARIANT in joined
     assert "low_budget_topk64" in joined
@@ -520,9 +515,7 @@ def test_formal_v3_ablation_variants_are_available():
 
     expected = {
         FORMAL_MSDC_VARIANT,
-        "no_low_candidate",
         "no_direct_reacquire",
-        "no_low_inheritance",
         "hits_only_no_evidence",
         "no_output_nms",
         "no_output_real_det_age_gate",
@@ -531,7 +524,6 @@ def test_formal_v3_ablation_variants_are_available():
         "low_budget_topk64",
         "removed_recovery_off",
         "reacquire_every_frame_low_score",
-        "pending_recovery_candidate",
     }
     assert expected <= set(ABLATION_VARIANTS)
 
@@ -564,11 +556,6 @@ def test_formal_v3_ablation_variants_are_available():
     assert every_frame_env["MSDC_REACQUIRE_INTERVAL"] == "1"
     assert every_frame_env["MSDC_REACQUIRE_SCORE"] == "1.0"
     assert every_frame_env["MSDC_REMOVED_RECOVERY_ENABLE"] == "1"
-
-    pending_env = _variant_env("pending_recovery_candidate")
-    assert pending_env["MSDC_PENDING_RECOVERY_ENABLE"] == "1"
-    assert pending_env["MSDC_PENDING_RECOVERY_FRAMES"] == "1"
-    assert pending_env["MSDC_PENDING_RECOVERY_REQUIRE_CLASS_MATCH"] == "1"
 
 
 def test_formal_v3_ablation_execution_env_ignores_ambient_msdc_overrides(monkeypatch):

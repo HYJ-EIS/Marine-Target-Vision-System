@@ -26,7 +26,7 @@ def test_build_dynamic_variant_envs_parses_matrix_rows(tmp_path):
                 "variant": "msdc_confirm_score_2p0",
                 "parameter": "MSDC_CONFIRM_SCORE",
                 "value": "2.0",
-                "env_json": json.dumps({"MSDC_CONFIRM_SCORE": 2.0, "MSDC_LOW_CANDIDATE_ENABLE": True}),
+                "env_json": json.dumps({"MSDC_CONFIRM_SCORE": 2.0, "MSDC_OUTPUT_NMS_ENABLE": True}),
             }
         )
 
@@ -38,6 +38,6 @@ def test_build_dynamic_variant_envs_parses_matrix_rows(tmp_path):
         "msdc_v3": {},
         "msdc_confirm_score_2p0": {
             "MSDC_CONFIRM_SCORE": "2.0",
-            "MSDC_LOW_CANDIDATE_ENABLE": "True",
+            "MSDC_OUTPUT_NMS_ENABLE": "True",
         },
     }

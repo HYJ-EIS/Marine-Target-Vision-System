@@ -18,12 +18,8 @@
 - **更新 (Update)：** 在每一帧更新之前，系统会调用 `_ensure_next_gid` 和 `_ensure_next_public_id` 同步 ID 计数器，从而避免与已有轨迹发生 ID 冲突。
     - _参考: `evidence_state.py` (Line 1694, 1700)_
         
-- **状态转移 (Transition)：** `public_id` 会在以下两种特定场景下被分配：
-    
-    1. 当轨迹晋升为 `ACTIVE` 状态时。
-    2. 当一个低分候选轨迹 (`LOW_CANDIDATE`) 继承一个丢失轨迹 (`LOST`) 时，系统会确保被继承的旧轨迹拥有有效的外部 ID。
-    - _参考: `evidence_state.py` (Line 695, 1533)_
-        
+- **状态转移 (Transition)：** 轨迹首次进入 `ACTIVE` 时，系统为尚无 `public_id` 的轨迹分配外部 ID。
+
 - **删除 (Deletion)：** ID 和轨迹不会被立即物理删除。轨迹的状态会首先变更为 `REMOVED`（逻辑删除）。随后，系统通过 `_prune_stale_removed_tracks` 机制将这些过期的废弃轨迹从活跃列表中彻底清理。
     - _参考: `evidence_state.py` (Line 1224, 1536)_
         
@@ -58,7 +54,6 @@
 |**Association Score (关联得分)**|`IoU + 0.5 * center_bonus`|
 |**Evidence Increment (证据增量)**|`sum(source_weight * source_score)`|
 |**Reacquire Score (重捕获得分)**|四舍五入取整后的证据增量|
-|**Inherit Score (继承得分)**|IoU、中心点距离、速度一致性、低分惩罚和时间衰减等因素得分的加权总和。|
 
 ### 生命周期阶段
 
@@ -69,12 +64,11 @@
     - _参考: `evidence_state.py` (Line 226, 1384, 1405)_
         
 - **状态转移 (Transition)：** 这些得分直接作为阈值条件驱动轨迹状态机的跃迁：
-    - 当 `evidence_score >= MSDC_CONFIRM_SCORE` 时，允许从候选状态晋升为 `ACTIVE`。
+    - V3 默认在当前帧匹配成功、候选证据分超过 `MSDC_CANDIDATE_CONFIRM_SCORE` 且满足命中次数和高分检测要求时，将候选转为 `ACTIVE`。
     - 当 `reacquire_score >= MSDC_REACQUIRE_SCORE` 时，允许 `LOST` 轨迹重新激活为 `ACTIVE`。
-    - 当 `inherit_score >= MSDC_LOW_INHERIT_SCORE` 时，允许 `LOW_CANDIDATE` 继承 `LOST` 轨迹。
     - _参考: `evidence_state.py` (Line 500, 1443, 1481)_
         
-- **删除与保留 (Persistence)：** 普通的关联得分 (matching score) 是局部变量，计算完毕后即被丢弃。但是，诸如 `inherit_score` 和 `reacquire_score` 这样的关键事件得分，会作为调试数据 (extra) 被记录进事件日志中保存。
+- **删除与保留 (Persistence)：** 普通的关联得分 (matching score) 是局部变量，计算完毕后即被丢弃。重获事件的 `reacquire_score`会作为调试数据 (extra) 被记录进事件日志中保存。
 
 ## 4. 轨迹状态机 (Track State Machine)
 
@@ -82,7 +76,6 @@
 
 系统维护了一个严格的 `TrackState` 枚举类：
 
-- `LOW_CANDIDATE` (低分候选)
 - `CANDIDATE` (候选)
 - `ACTIVE` (活跃)
 - `LOST` (丢失)
@@ -90,7 +83,7 @@
 
 ### 生命周期阶段
 
-- **创建 (Creation)：** 所有的全新轨迹只能从 `LOW_CANDIDATE` 或 `CANDIDATE` 这两个状态初始化。
+- **创建 (Creation)：** 新轨迹从 `CANDIDATE` 状态开始。
     
     - _参考: `evidence_state.py` (Line 360-361)_
         
@@ -102,7 +95,6 @@
     
     - **常规路径:** `CANDIDATE` -> `ACTIVE` -> `LOST` -> `REMOVED`。
         
-    - **继承路径:** 当低分候选匹配上丢失轨迹时，被继承的 `LOST` 轨迹变回 `ACTIVE` 状态（接管现有检测框），而用来匹配的 `LOW_CANDIDATE` 则被废弃转为 `REMOVED`。
         
     - **容量裁剪:** 如果当前维护的轨迹总数超过上限，多余的轨迹会被强制设置为溢出状态 (`REMOVED`) 以释放资源。
         

@@ -156,7 +156,7 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
     manifest.write_text(
         "seq_name,tracker,gt_id,start_frame,end_frame,length,slice_type\n"
         "seq_a,msdc_v3,1,10,10,1,short_miss\n"
-        "seq_b,no_low_candidate,2,5,5,1,short_miss\n",
+        "seq_b,no_output_nms,2,5,5,1,short_miss\n",
         encoding="utf-8",
     )
     ablation_root = tmp_path / "ablation"
@@ -167,7 +167,7 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
     )
     _write_text(ablation_root / "mot_gt" / "seq_b" / "gt" / "gt.txt", "5,2,20,20,10,10,1,1,1\n")
     _write_text(
-        ablation_root / "trackers" / "no_low_candidate" / "data" / "seq_b.txt",
+        ablation_root / "trackers" / "no_output_nms" / "data" / "seq_b.txt",
         "5,7,20,20,10,10,0.8,-1,-1,-1\n",
     )
     output_root = tmp_path / "slice"
@@ -191,10 +191,10 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
     )
 
     seq_a = "seq_a__msdc_v3__short_miss"
-    seq_b = "seq_b__no_low_candidate__short_miss"
+    seq_b = "seq_b__no_output_nms__short_miss"
     assert calls == [
         {"output_root": output_root / "eval" / seq_a, "trackers": ["msdc_v3"], "sequences": [seq_a]},
-        {"output_root": output_root / "eval" / seq_b, "trackers": ["no_low_candidate"], "sequences": [seq_b]},
+        {"output_root": output_root / "eval" / seq_b, "trackers": ["no_output_nms"], "sequences": [seq_b]},
     ]
     metric_rows = list(csv.DictReader((output_root / "slice_metrics.csv").read_text(encoding="utf-8-sig").splitlines()))
     eval_rows = list(
@@ -202,9 +202,9 @@ def test_build_slice_metrics_keeps_multiple_groups_in_aggregate_outputs(tmp_path
     )
     assert [(row["seq_name"], row["tracker"], row["MOTA"]) for row in metric_rows] == [
         ("seq_a", "msdc_v3", "90.0"),
-        ("seq_b", "no_low_candidate", "80.0"),
+        ("seq_b", "no_output_nms", "80.0"),
     ]
     assert [(row["seq_name"], row["tracker"], row["MOTA"]) for row in eval_rows] == [
         ("seq_a", "msdc_v3", "90.0"),
-        ("seq_b", "no_low_candidate", "80.0"),
+        ("seq_b", "no_output_nms", "80.0"),
     ]

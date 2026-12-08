@@ -19,8 +19,6 @@ from tools.experiments.run_msdc_ablation import FORMAL_V3_ENV  # noqa: E402
 SENSITIVITY_POINTS = {
     "MSDC_EVIDENCE_ALPHA": ["0.68", "0.85", "1.02"],
     "MSDC_CONFIRM_SCORE": ["2.0", "2.5", "3.0"],
-    "MSDC_LOW_CONFIRM_MIN_HITS": ["4", "5", "6"],
-    "MSDC_LOW_INHERIT_SCORE": ["0.32", "0.40", "0.48"],
     "MSDC_REACQUIRE_SCORE": ["1.2", "1.5", "1.8"],
 }
 

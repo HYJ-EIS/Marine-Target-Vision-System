@@ -14,13 +14,13 @@ def test_default_onnx_model_paths_exist_on_current_platform():
     assert Path(Config.ONNX_INFRARED_MODEL_PATH).is_file()
 
 
-def test_msdc_v3_formal_defaults_use_candidate_topk_profile():
+def test_msdc_defaults_for_debug_and_low_observations():
     assert Config.MSDC_DEBUG_EVENTS is False
     assert Config.MSDC_LOW_OBS_TOPK == 32
     assert Config.MSDC_LOW_OBS_MIN_CONF == 0.25
 
 
-def test_msdc_v2_tuning_knobs_are_environment_backed(monkeypatch):
+def test_msdc_tuning_knobs_are_environment_backed(monkeypatch):
     import importlib
     import target_module.image_detect_module.config as config_module
 
@@ -102,7 +102,6 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
         "MSDC_MAX_ACTIVE_TRACKS",
         "MSDC_MAX_LOST_TRACKS",
         "MSDC_MAX_CANDIDATES",
-        "MSDC_MAX_LOW_CANDIDATES",
         "MSDC_MAX_TOTAL_TRACKS",
         "MSDC_LOW_OBS_GLOBAL_TOPK",
         "MSDC_LOW_OBS_PER_TRACK_NEAREST",
@@ -124,7 +123,6 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
             override_env.setenv("MSDC_MAX_ACTIVE_TRACKS", "11")
             override_env.setenv("MSDC_MAX_LOST_TRACKS", "12")
             override_env.setenv("MSDC_MAX_CANDIDATES", "13")
-            override_env.setenv("MSDC_MAX_LOW_CANDIDATES", "14")
             override_env.setenv("MSDC_MAX_TOTAL_TRACKS", "15")
             override_env.setenv("MSDC_LOW_OBS_GLOBAL_TOPK", "16")
             override_env.setenv("MSDC_LOW_OBS_PER_TRACK_NEAREST", "2")
@@ -143,7 +141,6 @@ def test_msdc_lifecycle_acceleration_knobs_are_environment_backed(monkeypatch):
             assert reloaded.Config.MSDC_MAX_ACTIVE_TRACKS == 11
             assert reloaded.Config.MSDC_MAX_LOST_TRACKS == 12
             assert reloaded.Config.MSDC_MAX_CANDIDATES == 13
-            assert reloaded.Config.MSDC_MAX_LOW_CANDIDATES == 14
             assert reloaded.Config.MSDC_MAX_TOTAL_TRACKS == 15
             assert reloaded.Config.MSDC_LOW_OBS_GLOBAL_TOPK == 16
             assert reloaded.Config.MSDC_LOW_OBS_PER_TRACK_NEAREST == 2

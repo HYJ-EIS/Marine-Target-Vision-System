@@ -48,6 +48,6 @@ def test_resolve_msdc_high_low_boxes_uses_one_low_call(monkeypatch):
         {"x": 5, "y": 6, "w": 7, "h": 8, "confidence": 0.20, "class": "UAV"},
     ]
 
-def test_config_defaults_to_candidate_topk_no_roi_profile():
+def test_low_observation_budget_defaults():
     assert Config.MSDC_LOW_OBS_TOPK == 32
     assert Config.MSDC_LOW_OBS_MIN_CONF == 0.25

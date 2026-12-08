@@ -92,14 +92,13 @@ self.tracks, events = self.evidence_updater.update_tracks(self.tracks, observati
 **核心执行顺序**：
 
 1. **Merge**：合并 observations (`merge_observations`)。
-2. **Associate**：关联现有的 `LOW_CANDIDATE | CANDIDATE | ACTIVE` tracks。
+2. **Associate**：关联现有的 `CANDIDATE | ACTIVE` tracks。
 3. **Reacquire**：尝试重新捕获 `LOST` tracks。
 4. **Positive Evidence**：对 matched tracks 加正证据。
 5. **Negative Evidence**：对 unmatched / lost / aux-only tracks 加负证据。
-6. **Inheritance**：处理 low-candidate 的公有 ID 继承。
-7. **Transition**：执行核心状态转移 `_transition_track(...)`。
-8. **Spawn**：由 unmatched observation 生成新轨迹。
-9. **Prune/Cap**：清理移除过期的轨迹，强制执行容量上限。
+6. **Transition**：执行核心状态转移 `_transition_track(...)`。
+7. **Spawn**：由 unmatched observation 生成新轨迹。
+8. **Prune/Cap**：清理移除过期的轨迹，强制执行容量上限。
 
 **核心代码映射**：
 
@@ -116,9 +115,6 @@ for track_idx, group_idx in matches: # 更新 box, velocity, hits 等
 negative_track_indices = list(dict.fromkeys(list(unmatched_track_indices) + lost_indices + aux_only_track_indices))
 self._apply_negative_evidence(track) # 增加 misses，降低 score
 
-# evidence_state.py:246 (Inheritance)
-events.extend(self._resolve_low_candidate_inheritance(tracks, frame_idx))
-
 # evidence_state.py:254 (Transition - 核心状态转移点)
 events.extend(self._transition_track(track, frame_idx, matched_real, reacquire_score))
 
@@ -134,11 +130,10 @@ tracks = self._enforce_track_caps(tracks, frame_idx)
 
 |**当前状态**|**触发条件简述**|**下一状态**|**代码位置**|
 |---|---|---|---|
-|**LOW_CANDIDATE**|满足 low temporal gate 确认 / 满足清理条件 (miss/window/score)|ACTIVE / REMOVED|`evidence_state.py:1428`|
 |**CANDIDATE**|满足 evidence 确认 / 满足清理条件 (age/score)|ACTIVE / REMOVED|`evidence_state.py:1441`|
 |**ACTIVE**|超过 missing patience (连续丢失忍耐度)|LOST|`evidence_state.py:1466`|
 |**LOST**|被 reacquire 成功匹配 / 达到 lost timeout (超时)|ACTIVE / REMOVED|`evidence_state.py:1480`|
-|**None (New)**|Unmatched observation 首次生成|LOW_CANDIDATE / CANDIDATE|`evidence_state.py:258`|
+|**None (New)**|Unmatched observation 首次生成|CANDIDATE|`evidence_state.py:258`|
 
 ### 6. Output (结果输出)
 
@@ -188,7 +183,7 @@ boxes, low_boxes = resolve_msdc_high_low_boxes(detector, frame, file_type)
 self.tracks, events = self.evidence_updater.update_tracks(self.tracks, observations, idx)
 # 作用：Frame t+1 的 observations 驱动 Frame t 遗留 tracks 发生 lifecycle 变化：
 # 1. Matched (evidence_state.py:222)：若 t 帧轨迹被匹配，更新正证据，可能保持原状态或满足条件跃迁至 ACTIVE。
-# 2. Unmatched (evidence_state.py:244)：若未匹配，施加负证据，可能导致 ACTIVE → LOST、CANDIDATE → REMOVED、LOW_CANDIDATE → REMOVED。
+# 2. Unmatched (evidence_state.py:244)：若未匹配，施加负证据，可能导致 ACTIVE → LOST、CANDIDATE → REMOVED。
 # 3. Transition Engine (evidence_state.py:254)：跨帧生命周期变化在此统一落地。
 ```
 

@@ -157,7 +157,6 @@ def test_statistics_reads_actual_lifecycle_logs(tmp_path):
 
     class LocalConfig(Config):
         MSDC_DEBUG_EVENTS = False
-        MSDC_LOW_CANDIDATE_ENABLE = False
         MSDC_PENDING_RECOVERY_ENABLE = False
         MSDC_CANDIDATE_CONFIRM_MODE = 'evidence'
         MSDC_CANDIDATE_CONFIRM_SCORE = 2.5

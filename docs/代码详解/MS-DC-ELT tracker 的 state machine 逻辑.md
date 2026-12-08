@@ -8,7 +8,6 @@
 ## 1. 所有 State
 
 ```
-LOW_CANDIDATE = "low_candidate"
 CANDIDATE = "candidate"
 ACTIVE = "active"
 LOST = "lost"
@@ -17,149 +16,7 @@ REMOVED = "removed"
 
 ---
 
-## 2. LOW_CANDIDATE
-
-**进入条件**
-
-`None → LOW_CANDIDATE`
-
-位置：[evidence_state.py (line 360)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:360)
-
-条件：
-
-```
-_group_should_spawn_low_candidate(group) == True
-```
-
-展开：
-
-```
-MSDC_LOW_CANDIDATE_ENABLE == True
-group 不包含 high_det
-group.source_scores["low_det"] >= MSDC_LOW_SPAWN_MIN_CONF
-unmatched observation group 通过 spawn filter
-candidate 数量未超过 MSDC_MAX_CANDIDATES
-```
-
-**退出条件**
-
-`LOW_CANDIDATE → ACTIVE`
-
-位置：[evidence_state.py (line 1428)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:1428)
-
-```
-_low_candidate_can_confirm(track, frame_idx) == True
-```
-
-展开：
-
-```
-MSDC_LOW_CANDIDATE_ENABLE == True
-misses <= MSDC_LOW_CONFIRM_MAX_MISSES
-low_det_history window 内数量 >= MSDC_LOW_CONFIRM_MIN_HITS
-avg(low_det_history.score) >= MSDC_LOW_CONFIRM_MIN_AVG_SCORE
-area stable
-center step stable
-```
-
-`LOW_CANDIDATE → REMOVED`
-
-位置：[evidence_state.py (line 1433)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:1433)
-
-```
-age > 1
-AND (
-  misses > MSDC_LOW_CONFIRM_MAX_MISSES
-  OR age > MSDC_LOW_CONFIRM_WINDOW
-  OR evidence_score < MSDC_PRUNE_SCORE
-)
-```
-
-`LOW_CANDIDATE → REMOVED`
-
-位置：[evidence_state.py (line 547)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:547)
-
-```
-ready LOW_CANDIDATE overlaps ACTIVE track
-event_type = PRUNED_LOW_CANDIDATE_ACTIVE_CONFLICT
-```
-
-`LOW_CANDIDATE → REMOVED`
-
-位置：[evidence_state.py (line 731)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:731)
-
-```
-LOW_CANDIDATE merged into LOST track
-event_type = LOW_CANDIDATE_MERGED
-```
-
-**修改的变量**
-
-创建时修改：
-
-```
-gid
-state
-box
-velocity
-evidence_score
-hits
-misses
-age
-last_seen
-last_real_det_frame
-real_det_hits
-last_real_det_box
-low_det_history
-source_history
-class_id
-class_name
-next_gid
-```
-
-匹配时修改：
-
-```
-box
-velocity
-evidence_score
-hits
-misses
-last_seen
-last_real_det_frame
-real_det_hits
-last_real_det_box
-low_det_history
-source_history
-class_id
-class_name
-```
-
-未匹配时修改：
-
-```
-misses
-evidence_score
-```
-
-退出到 ACTIVE 时修改：
-
-```
-state
-public_id
-next_public_id
-```
-
-退出到 REMOVED 时修改：
-
-```
-state
-retired_signature
-```
-
----
-
-## 3. CANDIDATE
+## 2. CANDIDATE
 
 **进入条件**
 
@@ -171,7 +28,6 @@ retired_signature
 
 ```
 _group_can_spawn_candidate(group) == True
-_group_should_spawn_low_candidate(group) == False
 ```
 
 展开：
@@ -263,7 +119,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name
@@ -282,7 +137,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name
@@ -312,17 +166,9 @@ retired_signature
 
 ---
 
-## 4. ACTIVE
+## 3. ACTIVE
 
 **进入条件**
-
-`LOW_CANDIDATE → ACTIVE`
-
-位置：[evidence_state.py (line 1429)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:1429)
-
-```
-_low_candidate_can_confirm(track, frame_idx) == True
-```
 
 `CANDIDATE → ACTIVE`
 
@@ -342,15 +188,6 @@ assign_state(...) == ACTIVE
 matched == True
 reacquire_score >= MSDC_REACQUIRE_SCORE
 assign_state(...) == ACTIVE
-```
-
-`LOST → ACTIVE`
-
-位置：[evidence_state.py (line 715)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:715)
-
-```
-LOW_CANDIDATE inherited into LOST
-inherit_score >= MSDC_LOW_INHERIT_SCORE
 ```
 
 **退出条件**
@@ -390,28 +227,6 @@ public_id
 next_public_id
 ```
 
-LOST 继承进入 ACTIVE 时修改：
-
-```
-public_id
-next_public_id
-box
-velocity
-evidence_score
-hits
-misses
-age
-last_seen
-last_real_det_frame
-real_det_hits
-last_real_det_box
-low_det_history
-source_history
-class_id
-class_name
-state
-```
-
 ACTIVE 匹配 high_det / reacquire 时修改：
 
 ```
@@ -424,7 +239,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name
@@ -440,7 +254,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name
@@ -469,7 +282,7 @@ retired_signature
 
 ---
 
-## 5. LOST
+## 4. LOST
 
 **进入条件**
 
@@ -506,15 +319,6 @@ overflow_state = LOST
 matched == True
 reacquire_score >= MSDC_REACQUIRE_SCORE
 assign_state(...) == ACTIVE
-```
-
-`LOST → ACTIVE`
-
-位置：[evidence_state.py (line 686)](/home/hyj/Anti_Drone_Project/Marine-Target-Vision-System/target_module/image_detect_module/utils/evidence_state.py:686)
-
-```
-ready LOW_CANDIDATE matched to LOST
-inherit_score >= MSDC_LOW_INHERIT_SCORE
 ```
 
 `LOST → REMOVED`
@@ -563,7 +367,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name
@@ -574,28 +377,6 @@ LOST 未 reacquire 时修改：
 ```
 misses
 evidence_score
-```
-
-LOW_CANDIDATE 继承 LOST 时修改：
-
-```
-public_id
-next_public_id
-box
-velocity
-evidence_score
-hits
-misses
-age
-last_seen
-last_real_det_frame
-real_det_hits
-last_real_det_box
-low_det_history
-source_history
-class_id
-class_name
-state
 ```
 
 退出到 ACTIVE 时修改：
@@ -616,19 +397,9 @@ retired_signature
 
 ---
 
-## 6. REMOVED
+## 5. REMOVED
 
 **进入条件**
-
-`LOW_CANDIDATE → REMOVED`
-
-```
-low candidate prune
-low candidate active conflict
-low candidate merged into LOST
-LOW_CANDIDATE pool exceeds MSDC_MAX_LOW_CANDIDATES
-live track count exceeds MSDC_MAX_TOTAL_TRACKS
-```
 
 `CANDIDATE → REMOVED`
 
@@ -727,7 +498,6 @@ last_seen
 last_real_det_frame
 real_det_hits
 last_real_det_box
-low_det_history
 source_history
 class_id
 class_name

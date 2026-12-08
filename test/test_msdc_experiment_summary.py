@@ -65,9 +65,7 @@ def _run_summary_cli(
                 {
                     "seq_name": "seq",
                     "tracker": "msdc_v3_replay",
-                    "low_candidate_opportunities": "10",
                     "reacquire_opportunities": "N/A",
-                    "inherit_opportunities": "5",
                 }
             ],
         )
@@ -190,11 +188,9 @@ def test_ablation_results_keeps_variant_names(tmp_path):
 def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
     variants = [
         "msdc_v3",
-        "no_low_candidate",
         "hits_only_no_evidence",
         "no_output_nms",
         "low_budget_topk16",
-        "pending_recovery_candidate",
     ]
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
@@ -210,22 +206,16 @@ def test_ablation_results_reports_formal_v3_variant_switches(tmp_path):
     )
     by_variant = {row["variant"]: row for row in rows}
 
-    assert by_variant["msdc_v3"]["MSDC_LOW_CANDIDATE_ENABLE"] == "0"
     assert by_variant["msdc_v3"]["MSDC_REACQUIRE_INTERVAL"] == "1"
     assert by_variant["msdc_v3"]["MSDC_REACQUIRE_SCORE"] == "0.8"
     assert by_variant["msdc_v3"]["MSDC_PENDING_RECOVERY_ENABLE"] == "0"
-    assert by_variant["no_low_candidate"]["MSDC_LOW_CANDIDATE_ENABLE"] == "0"
     assert by_variant["hits_only_no_evidence"]["MSDC_EVIDENCE_MODE"] == "hits_only"
     assert by_variant["no_output_nms"]["MSDC_OUTPUT_NMS_ENABLE"] == "0"
     assert by_variant["low_budget_topk16"]["MSDC_LOW_OBS_TOPK"] == "16"
     assert by_variant["low_budget_topk16"]["MSDC_LOW_OBS_MAX_PER_FRAME"] == "32"
-    assert by_variant["pending_recovery_candidate"]["MSDC_PENDING_RECOVERY_ENABLE"] == "1"
-    assert by_variant["pending_recovery_candidate"]["MSDC_PENDING_RECOVERY_FRAMES"] == "1"
 
 
 def test_ablation_switches_normalizes_replay_suffix_for_formal_variants():
-    assert _ablation_switches("low_candidate_on_replay")["MSDC_LOW_CANDIDATE_ENABLE"] == "1"
-    assert _ablation_switches("no_low_candidate_replay")["MSDC_LOW_CANDIDATE_ENABLE"] == "0"
     assert _ablation_switches("no_direct_reacquire_replay")["MSDC_USE_REACQUIRE"] == "0"
     assert _ablation_switches("hits_only_no_evidence_replay")["MSDC_EVIDENCE_MODE"] == "hits_only"
 
@@ -233,7 +223,7 @@ def test_ablation_switches_normalizes_replay_suffix_for_formal_variants():
 def test_ablation_results_include_variant_key_after_variant_for_replay_names(tmp_path):
     summary = tmp_path / "eval" / "motchallenge_summary.csv"
     _write_csv(summary, [
-        {"tracker": "no_low_candidate_replay", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
+        {"tracker": "no_output_nms_replay", "HOTA": "60", "DetA": "61", "AssA": "62", "MOTA": "63", "IDF1": "64", "IDSW": "1", "FP": "2", "FN": "3", "IDTP": "4", "IDFP": "5", "IDFN": "6"},
     ])
 
     output_csv = tmp_path / "ablation_results.csv"
@@ -246,9 +236,9 @@ def test_ablation_results_include_variant_key_after_variant_for_replay_names(tmp
 
     header = output_csv.read_text(encoding="utf-8-sig").splitlines()[0].split(",")
     assert header[:3] == ["run_name", "variant", "variant_key"]
-    assert rows[0]["variant"] == "no_low_candidate_replay"
-    assert rows[0]["variant_key"] == "no_low_candidate"
-    assert rows[0]["MSDC_LOW_CANDIDATE_ENABLE"] == "0"
+    assert rows[0]["variant"] == "no_output_nms_replay"
+    assert rows[0]["variant_key"] == "no_output_nms"
+    assert rows[0]["MSDC_OUTPUT_NMS_ENABLE"] == "0"
 
 
 def test_analysis_text_reports_direction_without_inventing_values():
@@ -384,7 +374,6 @@ def test_cli_materializes_optional_sensitivity_slice_and_diagnostic_sources(tmp_
 
     assert sensitivity_rows == [{"tracker": "msdc_v3_replay", "MOTA": "42", "IDF1": "52"}]
     assert slice_rows == [{"slice_id": "short_gap_1", "tracker": "msdc_v3_replay", "MOTA": "41"}]
-    assert diagnostic_rows[0]["low_candidate_opportunities"] == "10"
     assert diagnostic_rows[0]["reacquire_opportunities"] == "N/A"
     assert "## Sensitivity Results" in report_text
     assert "## Slice Metrics" in report_text
